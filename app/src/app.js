@@ -541,6 +541,7 @@
   const DELETED = "\u0000deleted"; // „Zuletzt gelöscht“ (0.27)
   const SHOTS = "Screenshots"; // Ordner für Bildschirmfotos (0.47.0, library.rs SHOTS)
   const TYPES = "\u0000types"; // Typefaces (0.49.0), Schriften aus allen Zonen
+  const TYPE_DIR = "Typefaces"; // Ordner für abgelegte Schriften (0.49.1, library.rs TYPEFACES)
   const isZone = (f) => f != null && !String(f).startsWith("\u0000");
   // Startseite: Vorschaubilder im Index, Spalten im Mosaik, Titelbild der Karten
   const HOME_SIZES = [
@@ -848,7 +849,8 @@
     // Ordner bleibt, steht aber nicht in der Übersicht, in Alle Objekte und in
     // „Verschieben nach“; der Reiter öffnet ihn über state.shotZone.
     state.shotZone = snap.zones.find((z) => z.path === SHOTS) || null;
-    state.zones = orderZones(displayZones(snap.zones.filter((z) => !isShots(z.path))));
+    // 0.49.1: der Ordner Typefaces ist ebenso keine Zone, Typefaces zeigt seine Schriften
+    state.zones = orderZones(displayZones(snap.zones.filter((z) => !isShots(z.path) && z.path.split("/")[0] !== TYPE_DIR)));
     syncZoneOrder();
     state.items = snap.items;
     state.byPath = new Map(snap.items.map((i) => [i.path, i]));
@@ -4643,6 +4645,7 @@
 
   // Offene Zone bzw. ihr geöffneter Ordner, auf der Startseite "" (Unsorted)
   function openDropZone() {
+    if (state.focus === TYPES) return TYPE_DIR; // Ablegen auf Typefaces (0.49.1)
     return isZone(state.focus) ? (state.level ? state.focus + "/" + state.level : state.focus) : "";
   }
 
