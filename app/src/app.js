@@ -540,6 +540,7 @@
   const ALL = "\u0000all";
   const DELETED = "\u0000deleted"; // „Zuletzt gelöscht“ (0.27)
   const SHOTS = "Screenshots"; // Ordner für Bildschirmfotos (0.47.0, library.rs SHOTS)
+  const TYPES = "\u0000types"; // Typefaces (0.49.0), Schriften aus allen Zonen
   const isZone = (f) => f != null && !String(f).startsWith("\u0000");
   // Startseite: Vorschaubilder im Index, Spalten im Mosaik, Titelbild der Karten
   const HOME_SIZES = [
@@ -829,6 +830,7 @@
     let snap;
     try {
       snap = await invoke("snapshot");
+      if (state.focus === TYPES) state.tf.loaded = false;
     } catch (e) {
       return fail(e);
     }
@@ -1249,6 +1251,15 @@
       btns.push(navButton(t("navAll"), state.focus === ALL || !!state.query.trim(), () => setFocus(ALL)));
     }
     if (hasShots() && !inZone && state.focus !== DELETED) btns.push(navButton(SHOTS, inShots, () => setFocus(SHOTS)));
+    // Typefaces (0.49.0): immer da; in einer Familie folgt ihr Name
+    if (!inZone && state.focus !== DELETED) {
+      const inTypes = state.focus === TYPES && !state.query.trim();
+      btns.push(navButton(t("navTypefaces"), inTypes && !state.tf.family, () => ((state.tf.family = null), (state.tf.loaded = false), setFocus(TYPES))));
+      if (inTypes && state.tf.family) {
+        btns.push(el("span", "p-nav-sep", "›"));
+        btns.push(navButton(state.tf.family, true));
+      }
+    }
     if (state.page) {
       btns.push(el("span", "p-nav-sep", "›"));
       btns.push(navButton(t(state.page), true, closePage));
@@ -1799,7 +1810,7 @@
     const scroll = key === lastViewKey ? grid.scrollTop : 0;
     lastViewKey = key;
 
-    grid.replaceChildren(home ? renderHome() : state.focus === DELETED && !words.length && !filtering ? renderDeleted() : renderGallery(words.length > 0 || filtering));
+    grid.replaceChildren(home ? renderHome() : state.focus === TYPES && !words.length ? renderTypefaces() : state.focus === DELETED && !words.length && !filtering ? renderDeleted() : renderGallery(words.length > 0 || filtering));
     if (home) applyHomeCursor(false);
     layoutMasonry(true);
     grid.scrollTop = scroll;
@@ -7795,6 +7806,404 @@
 
   function daysLeft(item) {
     return Math.max(1, Math.ceil(DELETED_DAYS - (Date.now() - item.deletedAt) / 86400000));
+  }
+
+  // ---- Typefaces (0.49.0, Lukas 01.12.): Schriften aus allen Zonen ansehen,
+  // testen, sortieren und für den Mac aktivieren (fonts.rs). Übersicht als
+  // Liste, Karten, Probe oder nach Foundry; eine Familie öffnet sich als
+  // Schriftmuster mit Tester (angelehnt an die Seiten der Foundries). ----
+  const TF_VIEWS = ["list", "cards", "sample", "foundries"];
+  const TF_CLASSES = ["serif", "sans", "mono", "display", "script"];
+  const TF_SORTS = ["name", "added", "zone"];
+  const TF_TEXTS = {
+    pangram: "Sphinx of black quartz, judge my vow",
+    headline: "Handgloves & Quartz",
+    numerals: "0123456789 ½ ¾ € $ % & @",
+    paragraph:
+      "Typography is the craft of endowing human language with a durable visual form. Every letter carries the memory of the hand, the tool and the time it was made in, and every page is a quiet negotiation between rhythm, contrast and space.",
+  };
+  const TF_GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ÄÖÜäöüßÆØÅæøåÇçÉéÈèÑñ.,:;!?¿¡‘’“”«»‹›()[]{}/\\|-–—_*#&@§¶†‡•…%‰+−×÷=<>±~^°$€£¥¢";
+  const TF_WATERFALL = [96, 72, 56, 40, 28, 20, 14, 11];
+  const tf = (state.tf = { faces: [], active: new Set(), loaded: false, loading: false, family: null, fonts: new Map() });
+
+  async function loadTypefaces() {
+    if (tf.loading) return;
+    tf.loading = true;
+    try {
+      const r = await invoke("typefaces");
+      tf.faces = r.faces || [];
+      tf.active = new Set(r.active || []);
+    } catch (e) {
+      tf.faces = [];
+    }
+    tf.loaded = true;
+    tf.loading = false;
+    if (state.focus === TYPES) renderZones();
+  }
+
+  // Jede Datei als eigene Webschrift, damit jeder Schnitt in sich selbst steht
+  function faceFont(face) {
+    const key = face.path + "#" + face.index;
+    let name = tf.fonts.get(key);
+    if (!name) {
+      name = "tf-" + tf.fonts.size;
+      tf.fonts.set(key, name);
+      try {
+        const ff = new FontFace(name, "url(" + JSON.stringify(fileSrc(face.path)) + ")");
+        document.fonts.add(ff);
+        ff.load().catch(() => {});
+      } catch (e) {}
+    }
+    return '"' + name + '", ' + "var(--sans)";
+  }
+
+  function tfFamilies() {
+    const map = new Map();
+    for (const f of tf.faces) {
+      if (!map.has(f.family)) map.set(f.family, { name: f.family, faces: [], zones: new Set(), foundry: "", class: "", added: 0 });
+      const fam = map.get(f.family);
+      fam.faces.push(f);
+      fam.zones.add(f.zone);
+      fam.foundry = fam.foundry || f.foundry;
+      fam.class = fam.class || f.class;
+      fam.added = Math.max(fam.added, f.added || 0);
+    }
+    for (const fam of map.values()) {
+      fam.faces.sort((a, b) => a.italic - b.italic || a.weight - b.weight || a.style.localeCompare(b.style));
+      fam.regular = fam.faces.find((f) => !f.italic && f.weight === 400) || fam.faces.find((f) => !f.italic) || fam.faces[0];
+      fam.active = tf.active.has(fam.name);
+      fam.canActivate = fam.faces.some((f) => f.can_activate);
+    }
+    return [...map.values()];
+  }
+
+  function tfVisible(all) {
+    const filter = pref("tfFilter", "all");
+    const sort = pref("tfSort", "name");
+    let list = all.filter((f) => filter === "all" || (filter === "active" ? f.active : f.class === filter));
+    const by = { name: (a, b) => a.name.localeCompare(b.name), added: (a, b) => b.added - a.added || a.name.localeCompare(b.name), zone: (a, b) => [...a.zones][0].localeCompare([...b.zones][0]) || a.name.localeCompare(b.name) };
+    return list.sort(by[sort] || by.name);
+  }
+
+  async function tfActivate(fam, on) {
+    const paths = [...new Set(fam.faces.filter((f) => f.can_activate).map((f) => f.path))];
+    if (!paths.length) return toast(t("tfNoActivate"));
+    try {
+      const active = await invoke("set_font_active", { paths, on });
+      tf.active = new Set(active);
+      toast(t(on ? "tfActivated" : "tfDeactivated", { name: fam.name }));
+    } catch (e) {
+      toast(t("tfActivateFail", { name: fam.name }), false, 5000);
+    }
+    renderZones();
+  }
+
+  function tfState(fam) {
+    if (!fam.canActivate) return mono("(" + t("tfViewOnly") + ")", "tf-state faint");
+    const b = chip("(" + t(fam.active ? "tfActive" : "tfActivate") + ")", fam.active, (e) => {
+      e.stopPropagation();
+      tfActivate(fam, !fam.active);
+    });
+    b.classList.add("tf-state");
+    return b;
+  }
+
+  function tfMeta(fam) {
+    const bits = [t(fam.faces.length === 1 ? "tfStyle" : "tfStyles", { n: fam.faces.length })];
+    if (fam.class) bits.push(t("tfClass_" + fam.class));
+    if (fam.foundry) bits.push(fam.foundry);
+    bits.push([...fam.zones].join(", "));
+    return el("div", "tf-meta", bits.join(" · "));
+  }
+
+  function tfOpen(fam) {
+    tf.family = fam.name;
+    renderZones();
+    renderToolbar();
+    $("zones").scrollTop = 0;
+  }
+
+  function renderTypefaces() {
+    if (!tf.loaded) loadTypefaces();
+    const all = tfFamilies();
+    const fam = tf.family && all.find((f) => f.name === tf.family);
+    if (fam) return renderFamily(fam);
+    tf.family = null;
+    const wrap = el("div", "p-page p-home tf-page");
+    const activeN = all.filter((f) => f.active).length;
+    wrap.appendChild(el("div", "p-home-hero")).appendChild(headline(t("navTypefaces"), !tf.loaded ? t("tfLoading") : all.length ? t("tfText", { n: all.length, active: activeN }) : t("tfEmpty")));
+    if (!all.length) return wrap;
+    const view = TF_VIEWS.includes(pref("tfView", "list")) ? pref("tfView", "list") : "list";
+    const filter = pref("tfFilter", "all");
+    const rer = () => renderZones();
+    const bar = el("div", "p-bar");
+    bar.appendChild(mono("(" + t("tfAll") + ") (" + all.length + ")", "strong"));
+    for (const id of ["all", "active", ...TF_CLASSES.filter((c) => all.some((f) => f.class === c))])
+      bar.appendChild(chip("(" + t(id === "all" ? "tfFilterAll" : id === "active" ? "tfActiveFilter" : "tfClass_" + id) + ")", filter === id, () => (setPref("tfFilter", id), rer())));
+    bar.appendChild(el("span", "p-flex"));
+    for (const id of TF_VIEWS) bar.appendChild(chip("(" + t("tfView_" + id) + ")", view === id, () => (setPref("tfView", id), rer())));
+    wrap.appendChild(bar);
+    const tools = el("div", "tf-tools");
+    const input = el("input", "tf-input");
+    input.value = pref("tfSample", "");
+    input.placeholder = view === "cards" ? "Aa" : TF_TEXTS.headline;
+    input.spellcheck = false;
+    input.addEventListener("input", () => {
+      setPref("tfSample", input.value);
+      for (const n of wrap.querySelectorAll("[data-tf-sample]")) n.textContent = input.value || n.dataset.tfSample;
+    });
+    tools.appendChild(input);
+    tools.appendChild(mono(t("tfSampleLabel")));
+    tools.appendChild(el("span", "p-flex"));
+    tools.appendChild(mono(t("tfSort")));
+    for (const id of TF_SORTS) tools.appendChild(chip("(" + t("tfSort_" + id) + ")", pref("tfSort", "name") === id, () => (setPref("tfSort", id), rer())));
+    wrap.appendChild(tools);
+    const list = tfVisible(all);
+    const sample = (fallback, cls) => {
+      const s = el("div", cls, pref("tfSample", "") || fallback);
+      s.dataset.tfSample = fallback;
+      return s;
+    };
+    const row = (fam) => {
+      const r = el("div", "tf-row");
+      r.tabIndex = 0;
+      const left = el("div", "tf-who");
+      left.appendChild(el("div", "tf-name", fam.name));
+      left.appendChild(tfMeta(fam));
+      r.appendChild(left);
+      const s = sample(TF_TEXTS.headline, "tf-sample");
+      s.style.fontFamily = faceFont(fam.regular);
+      r.appendChild(s);
+      r.appendChild(tfState(fam));
+      r.addEventListener("click", () => tfOpen(fam));
+      r.addEventListener("keydown", (e) => e.key === "Enter" && tfOpen(fam));
+      return r;
+    };
+    if (view === "cards") {
+      const grid = el("div", "tf-grid");
+      for (const fam of list) {
+        const c = el("div", "tf-card");
+        c.tabIndex = 0;
+        c.appendChild(tfState(fam));
+        const aa = sample("Aa", "tf-aa");
+        aa.style.fontFamily = faceFont(fam.regular);
+        c.appendChild(aa);
+        c.appendChild(el("div", "tf-name", fam.name));
+        c.appendChild(tfMeta(fam));
+        c.addEventListener("click", () => tfOpen(fam));
+        c.addEventListener("keydown", (e) => e.key === "Enter" && tfOpen(fam));
+        grid.appendChild(c);
+      }
+      wrap.appendChild(grid);
+    } else if (view === "sample") {
+      const box = el("div", "tf-specs");
+      for (const fam of list) {
+        const r = el("div", "tf-spec");
+        r.tabIndex = 0;
+        const head = el("div", "tf-spec-head");
+        head.appendChild(el("span", "tf-name", fam.name));
+        head.appendChild(tfMeta(fam));
+        head.appendChild(el("span", "p-flex"));
+        head.appendChild(tfState(fam));
+        r.appendChild(head);
+        const s = sample(TF_TEXTS.headline + ", 0123456789", "tf-spec-text");
+        s.style.fontFamily = faceFont(fam.regular);
+        r.appendChild(s);
+        r.addEventListener("click", () => tfOpen(fam));
+        r.addEventListener("keydown", (e) => e.key === "Enter" && tfOpen(fam));
+        box.appendChild(r);
+      }
+      wrap.appendChild(box);
+    } else if (view === "foundries") {
+      const groups = new Map();
+      for (const fam of list) {
+        const k = fam.foundry || t("tfNoFoundry");
+        if (!groups.has(k)) groups.set(k, []);
+        groups.get(k).push(fam);
+      }
+      const keys = [...groups.keys()].sort((a, b) => (a === t("tfNoFoundry")) - (b === t("tfNoFoundry")) || a.localeCompare(b));
+      for (const k of keys) {
+        const g = el("section", "tf-foundry");
+        const h = el("h2", "p-section-head", k);
+        h.appendChild(el("span", "p-head-text", " " + t(groups.get(k).length === 1 ? "tfFamily" : "tfFamilies", { n: groups.get(k).length })));
+        g.appendChild(h);
+        const l = el("div", "tf-list");
+        for (const fam of groups.get(k)) l.appendChild(row(fam));
+        g.appendChild(l);
+        wrap.appendChild(g);
+      }
+    } else {
+      const l = el("div", "tf-list");
+      for (const fam of list) l.appendChild(row(fam));
+      wrap.appendChild(l);
+    }
+    return wrap;
+  }
+
+  // Schriftmuster einer Familie: Kopf in der Schrift, Tester mittig, Schnitte,
+  // Wasserfall, Zeichen, Text
+  function renderFamily(fam) {
+    const wrap = el("div", "p-page tf-family");
+    const reg = fam.regular;
+    const hero = el("div", "tf-hero");
+    const title = el("div", "tf-hero-name", fam.name);
+    title.style.fontFamily = faceFont(reg);
+    hero.appendChild(title);
+    const meta = el("div", "tf-hero-meta");
+    meta.appendChild(tfMeta(fam));
+    meta.appendChild(el("span", "p-flex"));
+    meta.appendChild(tfState(fam));
+    hero.appendChild(meta);
+    wrap.appendChild(hero);
+
+    // Tester: Text mittig, frei editierbar; Schnitt, Größe, Zeilenabstand,
+    // Ausrichtung, Farben und Vorlagen darüber
+    const ts = tf.tester || (tf.tester = { face: null, size: 96, lead: 1.1, align: "center", ink: "", ground: "", text: "headline" });
+    let face = fam.faces.find((f) => f.path + "#" + f.index === ts.face) || reg;
+    const tester = el("section", "tf-tester");
+    const controls = el("div", "tf-controls");
+    const styleSel = el("select", "tf-select");
+    for (const f of fam.faces) {
+      const o = el("option", "", f.style || f.family);
+      o.value = f.path + "#" + f.index;
+      if (f === face) o.selected = true;
+      styleSel.appendChild(o);
+    }
+    controls.appendChild(styleSel);
+    const range = (label, min, max, step, value, set) => {
+      const wrapR = el("label", "tf-range");
+      wrapR.appendChild(mono(label));
+      const r = el("input");
+      r.type = "range";
+      r.min = min;
+      r.max = max;
+      r.step = step;
+      r.value = value;
+      const out = mono(String(value));
+      r.addEventListener("input", () => {
+        out.textContent = r.value;
+        set(Number(r.value));
+      });
+      wrapR.append(r, out);
+      return wrapR;
+    };
+    const area = el("div", "tf-area");
+    area.contentEditable = "plaintext-only";
+    area.spellcheck = false;
+    const paint = () => {
+      area.style.fontFamily = faceFont(face);
+      area.style.fontSize = ts.size + "px";
+      area.style.lineHeight = String(ts.lead);
+      area.style.textAlign = ts.align;
+      tester.style.color = ts.ink || "";
+      tester.style.background = ts.ground || "";
+    };
+    area.textContent = ts.custom || TF_TEXTS[ts.text];
+    area.addEventListener("input", () => (ts.custom = area.textContent));
+    styleSel.addEventListener("change", () => {
+      face = fam.faces.find((f) => f.path + "#" + f.index === styleSel.value) || reg;
+      ts.face = styleSel.value;
+      paint();
+    });
+    controls.appendChild(range(t("tfSize"), 12, 240, 1, ts.size, (v) => ((ts.size = v), paint())));
+    controls.appendChild(range(t("tfLeading"), 0.8, 2, 0.05, ts.lead, (v) => ((ts.lead = v), paint())));
+    for (const a of ["left", "center", "right"]) {
+      const b = chip("(" + t("tfAlign_" + a) + ")", ts.align === a, () => {
+        ts.align = a;
+        for (const x of controls.querySelectorAll(".tf-align")) x.classList.toggle("active", x === b);
+        paint();
+      });
+      b.classList.add("tf-align");
+      controls.appendChild(b);
+    }
+    const colors = [
+      ["auto", "", ""],
+      ["invert", "var(--bg-solid)", "var(--p-text)"],
+      ["paper", "#141414", "#f1ede4"],
+      ["red", "#ffffff", "#e0442b"],
+      ["blue", "#f2f2f2", "#1f3fd1"],
+    ];
+    const sw = el("span", "tf-swatches");
+    for (const [id, ink, ground] of colors) {
+      const b = button("tf-swatch" + ((ts.ink || "") === ink && (ts.ground || "") === ground ? " active" : ""), "", () => {
+        ts.ink = ink;
+        ts.ground = ground;
+        for (const x of sw.children) x.classList.toggle("active", x === b);
+        paint();
+      });
+      b.title = t("tfColor_" + id);
+      b.style.setProperty("--sw-ink", ink || "var(--p-text)");
+      b.style.setProperty("--sw-ground", ground || "transparent");
+      sw.appendChild(b);
+    }
+    controls.appendChild(sw);
+    const texts = el("div", "tf-texts");
+    for (const id of Object.keys(TF_TEXTS)) {
+      texts.appendChild(chip("(" + t("tfText_" + id) + ")", !ts.custom && ts.text === id, () => {
+        ts.text = id;
+        ts.custom = "";
+        if (id === "paragraph" && ts.size > 40) ts.size = 28;
+        renderZones();
+      }));
+    }
+    tester.append(controls, area, texts);
+    paint();
+    wrap.appendChild(tester);
+
+    // Schnitte: jeder in sich selbst, mit Namen und Gewicht
+    const styles = el("section", "tf-block");
+    styles.appendChild(el("h2", "p-section-head", t("tfStylesHead", { n: fam.faces.length })));
+    for (const f of fam.faces) {
+      const r = el("div", "tf-style-row");
+      const s = el("div", "tf-style-sample", pref("tfSample", "") || TF_TEXTS.headline);
+      s.style.fontFamily = faceFont(f);
+      r.appendChild(s);
+      r.appendChild(el("div", "tf-meta", [f.style, f.weight, f.format.toUpperCase()].filter(Boolean).join(" · ")));
+      styles.appendChild(r);
+    }
+    wrap.appendChild(styles);
+
+    // Wasserfall
+    const fall = el("section", "tf-block");
+    fall.appendChild(el("h2", "p-section-head", t("tfWaterfall")));
+    for (const px of TF_WATERFALL) {
+      const r = el("div", "tf-fall-row");
+      r.appendChild(mono(px + " px"));
+      const s = el("div", "tf-fall-text", TF_TEXTS.pangram);
+      s.style.fontFamily = faceFont(reg);
+      s.style.fontSize = px + "px";
+      r.appendChild(s);
+      fall.appendChild(r);
+    }
+    wrap.appendChild(fall);
+
+    // Zeichen
+    const glyphs = el("section", "tf-block");
+    glyphs.appendChild(el("h2", "p-section-head", t("tfGlyphs")));
+    const g = el("div", "tf-glyphs");
+    g.style.fontFamily = faceFont(reg);
+    for (const ch of TF_GLYPHS) g.appendChild(el("span", "tf-glyph", ch));
+    glyphs.appendChild(g);
+    wrap.appendChild(glyphs);
+
+    // Text in zwei Größen
+    const text = el("section", "tf-block tf-textblock");
+    text.appendChild(el("h2", "p-section-head", t("tfTextHead")));
+    const cols = el("div", "tf-textcols");
+    for (const px of [24, 15]) {
+      const p = el("p", "tf-para", TF_TEXTS.paragraph + " " + TF_TEXTS.paragraph);
+      p.style.fontFamily = faceFont(reg);
+      p.style.fontSize = px + "px";
+      cols.appendChild(p);
+    }
+    text.appendChild(cols);
+    wrap.appendChild(text);
+
+    const files = el("section", "tf-block");
+    files.appendChild(el("h2", "p-section-head", t("tfFiles")));
+    for (const p of [...new Set(fam.faces.map((f) => f.rel))]) files.appendChild(el("div", "tf-meta tf-file", p));
+    wrap.appendChild(files);
+    return wrap;
   }
 
   function renderDeleted() {
