@@ -8,6 +8,7 @@
 
 pub mod atlas;
 pub mod bridge;
+pub mod fonts;
 pub mod http_bridge;
 pub mod library;
 pub mod log;
@@ -1175,6 +1176,31 @@ async fn write_note(app: AppHandle, state: State<'_, AppState>, path: String, te
     Ok(NoteSaved { path, hash })
 }
 
+/// Typefaces (0.49.0): alle Schnitte aus allen Zonen und die Familien, die der Mac kennt
+#[derive(serde::Serialize)]
+struct Typefaces {
+    faces: Vec<fonts::Face>,
+    active: Vec<String>,
+}
+
+#[tauri::command]
+async fn typefaces(state: State<'_, AppState>) -> Result<Typefaces, String> {
+    let lib = current(&state)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let faces = lib.font_files().into_iter().flat_map(|(abs, rel, added)| fonts::faces(&abs, &rel, added)).collect();
+        Typefaces { faces, active: fonts::active_families() }
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn set_font_active(paths: Vec<String>, on: bool) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || fonts::set_active(&paths, on).map(|_| fonts::active_families()))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 async fn deleted_items(state: State<'_, AppState>) -> Result<Vec<library::DeletedItem>, String> {
     let lib = current(&state)?;
@@ -1822,6 +1848,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             start_info,
+            typefaces,
+            set_font_active,
             bridge_browsers,
             extension_status,
             pick_folder,

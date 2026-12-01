@@ -1387,6 +1387,36 @@ impl Library {
         Ok(changed)
     }
 
+    /// Schriftdateien aus allen Zonen für Typefaces (0.49.0, fonts.rs): absoluter
+    /// Pfad, Pfad relativ zur Bibliothek und Erstelldatum. Dieselben Ordner wie
+    /// scan(), Schriften sind aber keine Objekte in der Datenbank.
+    pub fn font_files(&self) -> Vec<(PathBuf, String, i64)> {
+        let st = self.structure();
+        let mut starts: Vec<PathBuf> = vec![self.root.clone()];
+        for (zone, _, online) in self.external_zones() {
+            if online {
+                starts.push(self.root.join(zone));
+            }
+        }
+        let mut out = Vec::new();
+        for start in starts {
+            let root = self.root.clone();
+            let st = st.clone();
+            let walker = WalkDir::new(&start)
+                .min_depth(1)
+                .into_iter()
+                .filter_entry(move |e| !is_hidden(e.file_name()) && !(e.file_type().is_dir() && st.skips(&rel_path(&root, e.path()))));
+            for entry in walker.flatten() {
+                if !entry.file_type().is_file() || !crate::fonts::is_font(entry.path()) {
+                    continue;
+                }
+                let added = entry.metadata().ok().and_then(|m| time_ms(m.created()).or(time_ms(m.modified()))).unwrap_or(0);
+                out.push((entry.path().to_path_buf(), rel_path(&self.root, entry.path()), added));
+            }
+        }
+        out
+    }
+
     fn upsert_item(&self, rel: &str, hash: &str, bytes: i64, mtime: i64, added: i64, abs: &Path) -> Result<()> {
         let (w, h) = match image::image_dimensions(abs) {
             Ok((w, h)) => (Some(w as i64), Some(h as i64)),

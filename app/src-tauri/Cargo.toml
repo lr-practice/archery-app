@@ -1,6 +1,6 @@
 [package]
 name = "archiver-app"
-version = "0.48.1"
+version = "0.49.0"
 description = "Archiver: Referenzbibliothek für den Mac"
 edition = "2021"
 publish = false
@@ -31,6 +31,7 @@ walkdir = "2"
 trash = "5"
 dirs = "6"
 base64 = "0.22"
+ttf-parser = "0.25"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 core-foundation = "0.10"

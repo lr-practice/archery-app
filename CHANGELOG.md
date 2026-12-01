@@ -1,5 +1,16 @@
 # Changelog
 
+## App 0.49.0
+
+- Neu: Typefaces. Ein eigener Reiter sammelt alle Schriftdateien aus allen
+  Zonen (OTF, TTF, TTC, WOFF, WOFF2). Ansichten Liste, Karten, Probe und
+  Foundries, Filter nach Klasse und Aktiv, eigener Probetext, Sortierung.
+- Eine Familie öffnet sich als Schriftmuster: Tester mit Schnitt, Größe,
+  Zeilenabstand, Ausrichtung und Farben, dazu alle Schnitte, Wasserfall,
+  Zeichen und Text.
+- Aktivieren und Deaktivieren mit einem Klick, dauerhaft für deinen
+  Mac-Benutzer. „Aktiv“ zeigt jede Familie, die der Mac gerade kennt.
+
 ## App 0.48.1
 
 - Navigation: Die Titelzeile ist jetzt fest die Navigation (aus dem Labor).

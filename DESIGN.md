@@ -1211,6 +1211,33 @@ Zwischen Kopf und Inhalt stehen auf allen Seiten 24–44 px (vorher 40–96 px).
 Die Einstellungen bleiben Seitenblatt (ein Vollbild-Versuch in 0.42.2 ist in
 0.42.3 zurückgenommen).
 
+### 4.29 Typefaces (App 0.49.0, Lukas 01.12., `.tf-*`, `fonts.rs`)
+
+- **Ort:** Eigener Reiter „Typefaces“ in der Navigation nach „Alle Objekte“
+  (und Screenshots), immer da. In einer Familie folgt „› Name“. Schriften
+  sind keine Objekte: Sie kommen aus allen Zonen (otf, ttf, ttc, otc, woff,
+  woff2), stehen aber nicht in Übersicht, Alle Objekte oder Suche.
+- **Übersicht:** Kopf „Typefaces“ mit Satz „N Familien aus allen Zonen, M
+  aktiv“. Filter Alle, Aktiv und die vorkommenden Klassen (Serif, Sans, Mono,
+  Display, Script aus OS/2 und Panose). Ansichten Liste (Standard), Karten,
+  Probe, Foundries (gruppiert nach Hersteller aus der Schriftdatei, Name-ID 8).
+  Probetext-Feld und Sortierung Name, Neu, Zone darunter. Liste: Name 19 px,
+  Meta in Mono, Probe 30 px in der Schrift; Karten wie Zonenkarten ohne Bild
+  (3:2, „Aa“ 64 px); Probe 52 px über die ganze Breite.
+- **Aktiv:** ein Wort in Mono, „(Aktiv)“ in voller Farbe, „(Aktivieren)“
+  gedimmt, WOFF „(Nur ansehen)“. Keine Farbe, kein Ring. Aktiv heißt: Der Mac
+  kennt die Familie (CoreText), egal woher sie installiert ist. Aktivieren
+  meldet die Dateien dauerhaft für den Benutzer an, ohne sie zu kopieren.
+- **Familie (Schriftmuster, angelehnt an die Seiten der Foundries):** Name in
+  der Schrift 64–180 px, darunter Meta und Aktiv. Tester als Fläche
+  (ink × 0.03, `--r-lg`): Schnitt, Größe 12–240 px, Zeilenabstand 0.8–2,
+  Ausrichtung (Standard Mitte), Farben, Text frei editierbar und mittig,
+  Vorlagen Headline, Pangramm, Ziffern, Absatz. Danach Schnitte (40 px, je in
+  sich selbst), Wasserfall 96–11 px, Zeichen als Raster, Text in 24 und 15 px,
+  Dateien.
+- **Ausnahme Farbe:** Die Farbfelder im Tester (Papier, Rot, Blau) sind
+  Inhalt zum Testen der Schrift, keine Oberfläche. Sonst gelten die Tokens.
+
 ## 5. Bekannte Abweichungen
 
 Diese Punkte stehen hier, damit niemand sie für Absicht hält. Behoben werden
