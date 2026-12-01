@@ -1,5 +1,12 @@
 # Changelog
 
+## App 0.49.1
+
+- Typefaces: Schriften und Schriftordner lassen sich jetzt per Drag & Drop
+  hinzufügen. Sie landen im Ordner „Typefaces“ und erscheinen sofort im Reiter.
+  Bisher übernahm das Ablegen nur Bilder, ein Schriftordner wurde zu einer
+  leeren Zone.
+
 ## App 0.49.0
 
 - Neu: Typefaces. Ein eigener Reiter sammelt alle Schriftdateien aus allen

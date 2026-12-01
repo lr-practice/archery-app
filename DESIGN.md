@@ -1217,6 +1217,11 @@ Die Einstellungen bleiben Seitenblatt (ein Vollbild-Versuch in 0.42.2 ist in
   (und Screenshots), immer da. In einer Familie folgt „› Name“. Schriften
   sind keine Objekte: Sie kommen aus allen Zonen (otf, ttf, ttc, otc, woff,
   woff2), stehen aber nicht in Übersicht, Alle Objekte oder Suche.
+- **Ablegen (0.49.1):** Auf Typefaces gezogene Schriften und Ordner landen im
+  Ordner „Typefaces“ der Bibliothek. Lose Schriften ohne Ziel und Ordner, die
+  nur Schriften enthalten, ebenso. Der Ordner ist wie Screenshots keine Zone
+  (fehlt in Übersicht, Palette, Zonenleiste und Extension). In eine Zone
+  gezogene Schriften bleiben dort.
 - **Übersicht:** Kopf „Typefaces“ mit Satz „N Familien aus allen Zonen, M
   aktiv“. Filter Alle, Aktiv und die vorkommenden Klassen (Serif, Sans, Mono,
   Display, Script aus OS/2 und Panose). Ansichten Liste (Standard), Karten,

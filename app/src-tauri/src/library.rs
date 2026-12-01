@@ -32,6 +32,10 @@ pub fn migrate_meta_dir(root: &Path) {
 pub const INBOX: &str = "Unsorted";
 /// Ordner für Bildschirmfotos des Macs (0.47.0, Einstellungen › Bibliothek)
 pub const SHOTS: &str = "Screenshots";
+/// Ordner für Schriften (0.49.1): Ablegen auf Typefaces landet hier. Wie
+/// Screenshots keine Zone in der Übersicht; Schriften aus anderen Zonen
+/// zeigt Typefaces trotzdem (fonts.rs).
+pub const TYPEFACES: &str = "Typefaces";
 /// Frühere Standard-Zone (bis 0.23); wird beim Öffnen zu „Unsorted“ umbenannt.
 pub const LEGACY_INBOX: &str = "Inbox";
 /// Zwischenordner der Extension in den Downloads (wird nach der Übernahme geleert).
@@ -2734,6 +2738,10 @@ impl Library {
                 self.import_tree(f, zone, &mut report)?;
             } else if is_media(f) {
                 self.import_one(f, &loose, None, &mut report)?;
+            } else if crate::fonts::is_font(f) {
+                // Lose Schriften ohne Zone in den Ordner Typefaces, nicht in Unsorted
+                let into = if zone.is_empty() { TYPEFACES.to_string() } else { zone.to_string() };
+                self.import_font(f, &into, &mut report)?;
             }
         }
         if report.imported > 0 && self.user.lock().unwrap().is_some() {
@@ -2784,21 +2792,51 @@ impl Library {
         if name.is_empty() {
             return Ok(());
         }
-        let dest = if zone.is_empty() { name } else { format!("{zone}/{name}") };
-        fs::create_dir_all(safe_join(&self.root, &dest)?).map_err(err)?;
         let st = self.structure();
+        // Nur Schriften im Ordner (0.49.1): ohne Zone unter Typefaces statt als neue Zone
+        let fonts_only = zone.is_empty() && {
+            let files: Vec<PathBuf> = WalkDir::new(dir).into_iter().filter_map(|e| e.ok()).filter(|e| e.file_type().is_file() && !is_hidden(e.file_name())).map(|e| e.into_path()).collect();
+            files.iter().any(|p| crate::fonts::is_font(p)) && !files.iter().any(|p| is_media(p))
+        };
+        let dest = if fonts_only { format!("{TYPEFACES}/{name}") } else if zone.is_empty() { name } else { format!("{zone}/{name}") };
+        fs::create_dir_all(safe_join(&self.root, &dest)?).map_err(err)?;
         let walker = WalkDir::new(dir)
             .min_depth(1)
             .into_iter()
             .filter_entry(|e| !is_hidden(e.file_name()) && !(e.file_type().is_dir() && st.skips(&e.file_name().to_string_lossy())));
         for entry in walker.filter_map(|e| e.ok()) {
-            if !entry.file_type().is_file() || !is_media(entry.path()) {
+            let font = crate::fonts::is_font(entry.path());
+            if !entry.file_type().is_file() || !(font || is_media(entry.path())) {
                 continue;
             }
             let sub = parent_rel(&rel_path(dir, entry.path()));
             let target = if sub.is_empty() { dest.clone() } else { format!("{dest}/{}", sub.split('/').map(clean_segment).collect::<Vec<_>>().join("/")) };
-            self.import_one(entry.path(), &target, None, report)?;
+            if font {
+                self.import_font(entry.path(), &target, report)?;
+            } else {
+                self.import_one(entry.path(), &target, None, report)?;
+            }
         }
+        Ok(())
+    }
+
+    /// Schriftdatei kopieren (0.49.1). Schriften sind keine Objekte in der
+    /// Datenbank; gleicher Name mit gleicher Größe im Ziel gilt als Duplikat.
+    fn import_font(&self, src: &Path, zone: &str, report: &mut ImportReport) -> Result<()> {
+        if !src.is_file() {
+            report.missing += 1;
+            return Ok(());
+        }
+        let dir = safe_join(&self.root, zone)?;
+        fs::create_dir_all(&dir).map_err(err)?;
+        let name = src.file_name().and_then(|n| n.to_str()).unwrap_or("font");
+        let same = dir.join(name);
+        if same.is_file() && fs::metadata(&same).map(|m| m.len()).ok() == fs::metadata(src).map(|m| m.len()).ok() {
+            report.duplicates += 1;
+            return Ok(());
+        }
+        fs::copy(src, unique_path(&dir, name)).map_err(err)?;
+        report.imported += 1;
         Ok(())
     }
 
@@ -3760,6 +3798,34 @@ mod tests {
         lib.scan().unwrap();
         let item = lib.items().unwrap().into_iter().find(|i| i.hash == hash).unwrap();
         assert_eq!(item.page_url.as_deref(), Some("https://a.b/"));
+    }
+
+    #[test]
+    fn fonts_land_in_typefaces_and_stay_out_of_the_database() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("Bib");
+        let lib = Library::open(&root).unwrap();
+        let src = tempfile::tempdir().unwrap();
+        fs::write(src.path().join("Loose.otf"), b"otf").unwrap();
+        let fam = src.path().join("Sirca");
+        fs::create_dir_all(fam.join("Web")).unwrap();
+        fs::write(fam.join("Sirca-Regular.otf"), b"r").unwrap();
+        fs::write(fam.join("Web/Sirca-Regular.woff2"), b"w").unwrap();
+        let r = lib.import_files(&[src.path().join("Loose.otf"), fam.clone()], "").unwrap();
+        assert_eq!(r.imported, 3);
+        assert!(root.join("Typefaces/Loose.otf").is_file());
+        assert!(root.join("Typefaces/Sirca/Sirca-Regular.otf").is_file());
+        assert!(root.join("Typefaces/Sirca/Web/Sirca-Regular.woff2").is_file());
+        assert!(!root.join("Sirca").exists());
+        // noch einmal: Duplikate, nichts kopiert
+        let again = lib.import_files(&[src.path().join("Loose.otf")], "").unwrap();
+        assert_eq!((again.imported, again.duplicates), (0, 1));
+        // In eine Zone gezogen bleibt die Schrift dort; Typefaces findet sie
+        lib.import_files(&[src.path().join("Loose.otf")], "Type").unwrap();
+        assert!(root.join("Type/Loose.otf").is_file());
+        assert_eq!(lib.font_files().len(), 4);
+        lib.scan().unwrap();
+        assert!(lib.hash_of("Typefaces/Loose.otf").is_none());
     }
 
     #[test]
