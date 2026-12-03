@@ -1270,16 +1270,29 @@ Die Einstellungen bleiben Seitenblatt (ein Vollbild-Versuch in 0.42.2 ist in
 - **Maß:** Zeilenhöhe = Größenstufe (`SIZES`), Seitenverhältnis 0.5–2,
   Abstand 12 % davon, zwischen Inseln 70 %.
 - **Bewegen:** Ziehen auf freier Fläche schiebt, Scrollen schiebt, Pinch oder
-  ⌘/⌃-Scrollen zoomt (0.05–4) um den Zeiger, Doppelklick ins Leere passt ein
+  ⌘/⌃-Scrollen zoomt (0.02–4) um den Zeiger, Doppelklick ins Leere passt ein
   (90 % Breite, 80 % Höhe, höchstens 1:1). Labels bleiben beim Zoomen gleich
-  groß. Die Lage gilt bis zum Neustart oder bis sich Ordnung, Größe oder Menge
-  ändern, dann passt sie neu ein.
-- **Objekte:** dieselben Karten wie im Raster: Klick wählt, Doppelklick
-  Lightbox, Rechtsklick wie in den Zonen (Auf der Stage öffnen), Ziehen nach
-  außen. Kein freies Verschieben, nichts wird gespeichert.
-- **Nicht:** keine eigene Fläche oder Rahmen um die Canvas, keine Bewegung beim
-  Wechsel (darum nichts für `prefers-reduced-motion`). Die Extension kennt den
-  Reiter nicht.
+  groß (15 px Name, 13 px Anzahl). Die Lage gilt bis zum Neustart oder bis sich
+  Ordnung, Größe oder Menge ändern, dann passt sie neu ein.
+- **Gezeichnet (0.50.1):** auf einem Canvas, nicht als Karten (Lukas 03.12.:
+  „es laggt halt meeega“). Gezeichnet wird nur, was im Fenster liegt; Bilder
+  laden zu sechst, sichtbare zuerst; klein gezeigt kommt eine Kopie mit 128 px
+  langer Seite, groß das Vorschaubild. Bild „cover“ in die Kachel, bis zum
+  Laden `--thumb-bg`. Auswahl als 1 px gestrichelter Rahmen in `--p-text`,
+  2.5 px Abstand, die übrigen auf 40 % wie im Raster.
+- **Easing (0.50.1, Lukas 03.12.: „alles bisschen smoother, Easing
+  animiert“):** Zoomen gleitet zum Ziel (je Bild 20 % des Rests), der Punkt
+  unter dem Zeiger bleibt stehen. Loslassen nach schnellem Ziehen läuft aus
+  (× 0.92 je Bild). Einpassen und Wechsel von Ordnung oder Größe gleiten
+  0.6 s mit Ease-out (1 − (1 − t)³): jedes Bild von seinem alten Platz, neue
+  und Labels blenden ein. Überfahren hebt das Bild um 4 %, Bilder blenden beim
+  Laden in 0.25 s ein. Bei `prefers-reduced-motion` springt alles ohne Gleiten.
+- **Objekte:** wie im Raster: Klick wählt (⌘/⇧ mehrere), Doppelklick
+  Lightbox (← → in der Reihenfolge der Stage), Rechtsklick wie in den Zonen
+  (Auf der Stage öffnen), Ziehen nach außen. Kein freies Verschieben, nichts
+  wird gespeichert.
+- **Nicht:** keine eigene Fläche oder Rahmen um die Canvas, keine Schatten an
+  den Bildern. Die Extension kennt den Reiter nicht.
 
 ## 5. Bekannte Abweichungen
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## App 0.50.1
+
+- Stage: viel flüssiger. Die Fläche wird jetzt gezeichnet statt aus tausenden
+  Karten gebaut, Bilder laden nach und nach, sichtbare zuerst.
+- Weiches Easing überall: Zoomen gleitet, Ziehen läuft aus, Einpassen gleitet,
+  beim Wechsel zwischen Wolke und Zonen oder der Größe gleiten die Bilder an
+  ihre neuen Plätze. Überfahren hebt ein Bild leicht an.
+- Lightbox aus der Stage blättert in der Reihenfolge der Stage.
+
 ## App 0.50.0
 
 - Neu: Stage als eigener Reiter, gleich nach Alle Objekte. Eine Fläche über das

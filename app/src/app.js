@@ -3969,6 +3969,16 @@
     }
   }
 
+  // Gezeichnet auf Canvas statt als Karten (Lukas 03.12.: „es laggt halt
+  // meeega“): Tausende DOM-Karten mit Ring, Badges und Lazy-Load waren zu
+  // schwer. Bilder laden der Reihe nach, sichtbare zuerst; klein gezeigt
+  // kommt eine verkleinerte Kopie (128 px), groß das Vorschaubild.
+  const stageImgs = new Map(); // path → { img, small, state }
+  let stageList = null; // Reihenfolge der Stage, für Lightbox und ⇧-Auswahl
+  let stageDraw = null;
+  let stageLeave = null; // merkt die Plätze vor dem Wechsel der Ordnung
+  let stagePrev = new Map();
+
   function stageSection(found) {
     const order = stageOrder();
     const s = state.size;
@@ -3985,12 +3995,14 @@
       }
     }
     const view = el("div", "p-stageview");
-    const plane = el("div", "p-stage-plane");
-    view.appendChild(plane);
+    stageList = groups.flatMap((g) => g.items);
+    stageDraw = null;
     if (!groups.length) {
       view.appendChild(el("div", "zone-card-empty", found ? t("emptySearch") : t("emptyZone")));
       return view;
     }
+    const canvas = el("canvas");
+    view.appendChild(canvas);
     // Landschaft: die größte Insel in der Mitte, die anderen auf einer Spirale
     // daneben, jede am ersten freien Platz (breiter als hoch wie das Fenster)
     const label = order === "zones" ? 34 : 0;
@@ -4015,106 +4027,389 @@
     const y0 = Math.min(...placed.map((q) => q.y));
     const W = Math.max(...placed.map((q) => q.x + q.w)) - x0;
     const H = Math.max(...placed.map((q) => q.y + q.h)) - y0;
+    const tiles = [];
+    const labels = [];
     for (const l of placed) {
       const x = l.x - x0;
       const top = l.y - y0;
-      if (l.g.zone) {
-        const head = el("div", "p-stage-label");
-        head.appendChild(zoneNameEl(l.g.zone));
-        head.appendChild(mono(found ? `${l.g.items.length} / ${l.g.zone.count}` : String(l.g.zone.count), "dim"));
-        head.style.left = x + "px";
-        head.style.top = top + "px";
-        head.style.width = l.W + "px";
-        const zone = l.g.zone.path;
-        head.addEventListener("click", () => setFocus(zone));
-        plane.appendChild(head);
-      }
+      if (l.g.zone) labels.push({ zone: l.g.zone, n: l.g.items.length, x: x + l.W / 2, y: top + label - 8 });
       l.g.items.forEach((it, i) => {
         const p = l.pos[i];
-        const card = itemCard(it);
-        card.style.left = x + p.x + "px";
-        card.style.top = top + label + p.y + "px";
-        card.style.width = p.w + "px";
-        card.style.height = p.h + "px";
-        plane.appendChild(card);
+        tiles.push({ item: it, x: x + p.x, y: top + label + p.y, w: p.w, h: p.h });
       });
     }
-    plane.style.width = W + "px";
-    plane.style.height = H + "px";
 
-    const apply = () => {
-      plane.style.transform = `translate(${stageCam.x}px, ${stageCam.y}px) scale(${stageCam.k})`;
-      plane.style.setProperty("--stage-k", stageCam.k); // Labels bleiben lesbar, egal wie weit gezoomt
+    const ctx = canvas.getContext("2d");
+    const css = getComputedStyle(document.body);
+    const color = (name, fb) => css.getPropertyValue(name).trim() || fb;
+    const ink = color("--p-text", "#fff");
+    const faint = color("--p-faint", "#888");
+    const thumbBg = color("--thumb-bg", "rgba(128,128,128,.15)");
+    const font = css.fontFamily;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let vw = 0, vh = 0, dpr = 1, queued = false;
+
+    // ---- Bewegung (Lukas 03.12.: „alles bisschen smoother, Easing animiert“) ----
+    // Kamera: Zoomen gleitet zum Ziel (je Bild 20 % des Rests), der Punkt unter
+    // dem Zeiger bleibt stehen. Loslassen nach dem Ziehen läuft aus. Einpassen
+    // und Ordnungswechsel gleiten 0.6 s mit Ease-out wie die Stage.
+    const cam = stageCam;
+    let zoom = null; // { k, px, py, wx, wy }
+    let tween = null; // { from, to, t0, dur }
+    let fling = null; // { vx, vy }
+    let hover = null;
+    const ease = (t) => 1 - Math.pow(1 - t, 3);
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const now = () => performance.now();
+    // Ordnungswechsel: jedes Bild gleitet von seinem alten Platz auf dem Schirm
+    const morph = stagePrev.size && !still ? { from: stagePrev, t0: 0, dur: 600 } : null;
+    stagePrev = new Map();
+
+    // Laden: höchstens sechs gleichzeitig, nur was gerade sichtbar ist
+    let loading = 0;
+    const want = [];
+    const pump = () => {
+      while (loading < 6 && want.length) {
+        const item = want.shift();
+        const rec = stageImgs.get(item.path);
+        if (!rec || rec.state !== "want") continue;
+        rec.state = "loading";
+        loading++;
+        const img = new Image();
+        img.decoding = "async";
+        img.onload = () => {
+          loading--;
+          rec.img = img;
+          rec.state = "done";
+          rec.at = now(); // blendet in 0.25 s ein
+          const k = 128 / Math.max(img.naturalWidth, img.naturalHeight);
+          const done = (b) => ((rec.small = b), schedule(), pump());
+          if (k < 1 && window.createImageBitmap) createImageBitmap(img, { resizeWidth: Math.max(1, Math.round(img.naturalWidth * k)), resizeQuality: "medium" }).then(done, () => done(img));
+          else done(img);
+        };
+        img.onerror = () => {
+          loading--;
+          rec.state = "failed";
+          pump();
+        };
+        img.src = thumbSrc(item);
+      }
     };
-    const fit = () => {
-      const vw = view.clientWidth;
-      const vh = view.clientHeight;
-      stageCam.k = Math.min(1, (vw * 0.9) / W, (vh * 0.8) / H);
-      stageCam.x = (vw - W * stageCam.k) / 2;
-      stageCam.y = (vh - H * stageCam.k) / 2;
-      apply();
+    const request = (item) => {
+      let rec = stageImgs.get(item.path);
+      if (!rec) stageImgs.set(item.path, (rec = { state: "new" }));
+      // „want“ zählt nur, solange es sichtbar ist: die Liste wird je Bild neu gefüllt
+      if (rec.state === "new" || rec.state === "want") {
+        rec.state = "want";
+        want.push(item);
+      }
+      return rec;
     };
-    const key = [order, s, groups.reduce((a, g) => a + g.items.length, 0), !!found].join("|");
+
+    // Bild „cover“ in die Kachel (das Maß ist auf 0.5–2 begrenzt)
+    const cover = (src, t, x, y, w, h) => {
+      const iw = src.naturalWidth || src.width;
+      const ih = src.naturalHeight || src.height;
+      if (!iw || !ih) return;
+      const k = Math.max(t.w / iw, t.h / ih);
+      const sw = t.w / k;
+      const sh = t.h / k;
+      ctx.drawImage(src, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, w, h);
+    };
+
+    // Ein Schritt der Bewegung; true, solange noch etwas läuft
+    const step = (t) => {
+      let busy = false;
+      if (tween) {
+        const p = Math.min(1, (t - tween.t0) / tween.dur);
+        const e = ease(p);
+        cam.x = lerp(tween.from.x, tween.to.x, e);
+        cam.y = lerp(tween.from.y, tween.to.y, e);
+        cam.k = tween.from.k * Math.pow(tween.to.k / tween.from.k, e);
+        if (p >= 1) tween = null;
+        else busy = true;
+      }
+      if (zoom) {
+        const d = Math.log(zoom.k / cam.k);
+        cam.k = Math.abs(d) < 0.002 || still ? zoom.k : cam.k * Math.exp(d * 0.2);
+        cam.x = zoom.px - zoom.wx * cam.k;
+        cam.y = zoom.py - zoom.wy * cam.k;
+        if (cam.k === zoom.k) zoom = null;
+        else busy = true;
+      }
+      if (fling) {
+        cam.x += fling.vx;
+        cam.y += fling.vy;
+        fling.vx *= 0.92;
+        fling.vy *= 0.92;
+        if (Math.hypot(fling.vx, fling.vy) < 0.2) fling = null;
+        else busy = true;
+      }
+      return busy;
+    };
+
+    const draw = () => {
+      queued = false;
+      const t = now();
+      let busy = step(t);
+      const { x: cx, y: cy, k } = cam;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, vw, vh);
+      const sel = state.selection;
+      const dim = sel.size > 0;
+      let m = 1;
+      if (morph) {
+        if (!morph.t0) morph.t0 = t;
+        m = ease(Math.min(1, (t - morph.t0) / morph.dur));
+        if (m < 1) busy = true;
+      }
+      want.length = 0;
+      for (const tile of tiles) {
+        let x = cx + tile.x * k;
+        let y = cy + tile.y * k;
+        let w = tile.w * k;
+        let h = tile.h * k;
+        const item = tile.item;
+        let alpha = 1;
+        if (m < 1) {
+          const o = morph.from.get(item.path);
+          if (o) (x = lerp(o.x, x, m)), (y = lerp(o.y, y, m)), (w = lerp(o.w, w, m)), (h = lerp(o.h, h, m));
+          else alpha = m;
+        }
+        // Überfahren: das Bild hebt sich um 4 %, weich
+        const lift = tile.lift || 0;
+        const goal = tile === hover ? 1 : 0;
+        if (lift !== goal) {
+          tile.lift = still ? goal : Math.abs(goal - lift) < 0.02 ? goal : lerp(lift, goal, 0.25);
+          busy = true;
+        }
+        if (tile.lift) {
+          const g = 1 + 0.04 * tile.lift;
+          x -= (w * (g - 1)) / 2;
+          y -= (h * (g - 1)) / 2;
+          w *= g;
+          h *= g;
+        }
+        if (x > vw || y > vh || x + w < 0 || y + h < 0) continue;
+        const on = sel.has(item.path);
+        alpha *= dim && !on ? 0.4 : 1;
+        ctx.globalAlpha = alpha;
+        const quote = quoteOf(item);
+        if (quote) {
+          const [bg, fg] = quoteTone(item);
+          ctx.fillStyle = bg;
+          ctx.fillRect(x, y, w, h);
+          if (w > 40) {
+            ctx.fillStyle = fg;
+            ctx.font = `${Math.max(6, w * 0.075)}px ${font}`;
+            ctx.textBaseline = "top";
+            ctx.fillText(quote.slice(0, 40), x + w * 0.06, y + w * 0.06, w * 0.88);
+          }
+        } else {
+          const rec = request(item);
+          const src = w * dpr <= 128 && rec.small ? rec.small : rec.img;
+          ctx.fillStyle = thumbBg;
+          const fade = rec.at && !still ? Math.min(1, (t - rec.at) / 250) : 1;
+          if (!src || fade < 1) ctx.fillRect(x, y, w, h);
+          if (src) {
+            ctx.globalAlpha = alpha * fade;
+            cover(src, tile, x, y, w, h);
+            if (fade < 1) busy = true;
+          }
+        }
+        if (on) {
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 3]);
+          ctx.strokeRect(x - 2.5, y - 2.5, w + 5, h + 5);
+          ctx.setLineDash([]);
+        }
+      }
+      // Labels in fester Größe über den Inseln, beim Wechsel blenden sie ein
+      ctx.globalAlpha = m;
+      ctx.textBaseline = "alphabetic";
+      for (const l of labels) {
+        const x = cx + l.x * k;
+        const y = cy + l.y * k;
+        if (y < -20 || y > vh + 40) continue;
+        const name = lastSegment(l.zone.path);
+        const count = found ? `${l.n} / ${l.zone.count}` : String(l.zone.count);
+        ctx.font = `500 15px ${font}`;
+        const nw = ctx.measureText(name).width;
+        ctx.font = `13px ${font}`;
+        const total = nw + 8 + ctx.measureText(count).width;
+        l.box = { x: x - total / 2, y: y - 18, w: total, h: 24 };
+        ctx.font = `500 15px ${font}`;
+        ctx.fillStyle = ink;
+        ctx.fillText(name, x - total / 2, y);
+        ctx.font = `13px ${font}`;
+        ctx.fillStyle = faint;
+        ctx.fillText(count, x - total / 2 + nw + 8, y);
+      }
+      ctx.globalAlpha = 1;
+      pump();
+      if (busy) schedule();
+    };
+    const schedule = () => {
+      if (!queued && view.isConnected) (queued = true), requestAnimationFrame(draw);
+    };
+    stageDraw = schedule;
+    // Plätze auf dem Schirm merken, damit die nächste Ordnung daraus gleitet
+    stageLeave = () => {
+      for (const tile of tiles) stagePrev.set(tile.item.path, { x: cam.x + tile.x * cam.k, y: cam.y + tile.y * cam.k, w: tile.w * cam.k, h: tile.h * cam.k });
+    };
+    const size = () => {
+      dpr = devicePixelRatio || 1;
+      vw = view.clientWidth;
+      vh = view.clientHeight;
+      canvas.width = Math.round(vw * dpr);
+      canvas.height = Math.round(vh * dpr);
+      canvas.style.width = vw + "px";
+      canvas.style.height = vh + "px";
+    };
+    const fitCam = () => {
+      const k = Math.min(1, (vw * 0.9) / W, (vh * 0.8) / H);
+      return { k, x: (vw - W * k) / 2, y: (vh - H * k) / 2 };
+    };
+    const fit = (glide) => {
+      zoom = fling = null;
+      const to = fitCam();
+      if (glide && !still) tween = { from: { x: cam.x, y: cam.y, k: cam.k }, to, t0: now(), dur: 600 };
+      else Object.assign(cam, to);
+      schedule();
+    };
+    const key = [order, s, stageList.length, !!found].join("|");
     requestAnimationFrame(() => {
-      if (stageCam.key !== key) {
-        stageCam.key = key;
-        fit();
-      } else apply();
+      if (!view.isConnected) return;
+      size();
+      new ResizeObserver(() => (size(), schedule())).observe(view);
+      if (cam.key !== key) {
+        cam.key = key;
+        fit(false);
+      } else schedule();
     });
-    const zoomAt = (f, cx, cy) => {
-      const k = Math.min(4, Math.max(0.05, stageCam.k * f));
-      stageCam.x = cx - ((cx - stageCam.x) * k) / stageCam.k;
-      stageCam.y = cy - ((cy - stageCam.y) * k) / stageCam.k;
-      stageCam.k = k;
-      apply();
+
+    const zoomAt = (f, px, py) => {
+      tween = fling = null;
+      const k = Math.min(4, Math.max(0.02, (zoom ? zoom.k : cam.k) * f));
+      // Weltpunkt unter dem Zeiger, gemessen an der Kamera, wie sie jetzt steht
+      zoom = { k, px, py, wx: (px - cam.x) / cam.k, wy: (py - cam.y) / cam.k };
+      schedule();
+    };
+    const panBy = (dx, dy) => {
+      tween = null;
+      cam.x += dx;
+      cam.y += dy;
+      if (zoom) (zoom.px += dx), (zoom.py += dy);
+      schedule();
+    };
+    const local = (e) => {
+      const r = view.getBoundingClientRect();
+      return [e.clientX - r.left, e.clientY - r.top];
+    };
+    const hitTileAt = (e) => {
+      const [px, py] = local(e);
+      const x = (px - cam.x) / cam.k;
+      const y = (py - cam.y) / cam.k;
+      for (let i = tiles.length - 1; i >= 0; i--) {
+        const t = tiles[i];
+        if (x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h) return t;
+      }
+      return null;
+    };
+    const hitTile = (e) => {
+      const t = hitTileAt(e);
+      return t ? t.item : null;
+    };
+    const hitLabel = (e) => {
+      const [px, py] = local(e);
+      return labels.find((l) => l.box && px >= l.box.x && px <= l.box.x + l.box.w && py >= l.box.y && py <= l.box.y + l.box.h);
     };
     view.addEventListener("wheel", (e) => {
       e.preventDefault();
-      const r = view.getBoundingClientRect();
-      if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top);
-      else {
-        stageCam.x -= e.deltaX;
-        stageCam.y -= e.deltaY;
-        apply();
-      }
+      const [px, py] = local(e);
+      fling = null;
+      if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * 0.01), px, py);
+      else panBy(-e.deltaX, -e.deltaY);
     }, { passive: false });
     // Safari/WKWebView: Pinch kommt als gesture*, nicht als ⌃-Scrollen
     let g0 = 1;
     view.addEventListener("gesturestart", (e) => (e.preventDefault(), (g0 = 1)));
     view.addEventListener("gesturechange", (e) => {
       e.preventDefault();
-      const r = view.getBoundingClientRect();
-      zoomAt(e.scale / g0, e.clientX - r.left, e.clientY - r.top);
+      const [px, py] = local(e);
+      zoomAt(e.scale / g0, px, py);
       g0 = e.scale;
     });
-    let pan = null;
+    let press = null;
     view.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0 || e.target.closest(".card, .p-stage-label")) return;
-      pan = { x: e.clientX, y: e.clientY, moved: false };
-      view.setPointerCapture(e.pointerId);
+      if (e.button !== 0) return;
+      fling = tween = null;
+      press = { x: e.clientX, y: e.clientY, t: now(), vx: 0, vy: 0, moved: false, item: hitTile(e) };
+      if (!press.item) view.setPointerCapture(e.pointerId);
     });
     view.addEventListener("pointermove", (e) => {
-      if (!pan) return;
-      const dx = e.clientX - pan.x;
-      const dy = e.clientY - pan.y;
-      if (!pan.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
-      pan.moved = true;
+      if (!press) {
+        const tile = hitTileAt(e);
+        if (tile !== hover) (hover = tile), schedule();
+        view.style.cursor = tile ? "grab" : hitLabel(e) ? "pointer" : "";
+        return;
+      }
+      const dx = e.clientX - press.x;
+      const dy = e.clientY - press.y;
+      if (!press.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      press.moved = true;
+      if (press.item) {
+        // Bild nach außen ziehen (Finder, Figma) wie im Raster
+        const path = press.item.path;
+        press = null;
+        if (!state.selection.has(path)) selectOnly(path);
+        const items = selectedItems();
+        if (items.length) startNativeDrag(items);
+        return;
+      }
       view.classList.add("panning");
-      stageCam.x += dx;
-      stageCam.y += dy;
-      pan.x = e.clientX;
-      pan.y = e.clientY;
-      apply();
+      const t = now();
+      const dt = Math.max(1, t - press.t);
+      // Tempo in px je Bild (16 ms), geglättet, für das Auslaufen
+      press.vx = lerp(press.vx, (dx / dt) * 16, 0.5);
+      press.vy = lerp(press.vy, (dy / dt) * 16, 0.5);
+      press.t = t;
+      press.x = e.clientX;
+      press.y = e.clientY;
+      panBy(dx, dy);
     });
-    const end = () => {
-      if (pan && !pan.moved && state.selection.size) selectOnly(null);
-      pan = null;
+    view.addEventListener("pointerleave", () => {
+      if (hover && !press) (hover = null), schedule();
+    });
+    const end = (e) => {
+      const p = press;
+      press = null;
       view.classList.remove("panning");
+      if (!p || e.type === "pointercancel") return;
+      if (p.moved) {
+        if (!still && now() - p.t < 80 && Math.hypot(p.vx, p.vy) > 1) (fling = { vx: p.vx, vy: p.vy }), schedule();
+        return;
+      }
+      const label = !p.item && hitLabel(e);
+      if (label) return setFocus(label.zone.path);
+      if (p.item) clickCard(p.item.path, e);
+      else if (state.selection.size) selectOnly(null);
     };
     view.addEventListener("pointerup", end);
     view.addEventListener("pointercancel", end);
     view.addEventListener("dblclick", (e) => {
-      if (!e.target.closest(".card, .p-stage-label")) fit();
+      const item = hitTile(e);
+      if (item) openLightbox(item);
+      else if (!hitLabel(e)) fit(true);
+    });
+    view.addEventListener("contextmenu", (e) => {
+      const item = hitTile(e);
+      if (!item) return;
+      e.preventDefault();
+      if (!state.selection.has(item.path)) selectOnly(item.path);
+      openItemMenu(item.path, e.clientX, e.clientY);
     });
     return view;
   }
@@ -4126,12 +4421,16 @@
     const bar = el("div", "p-stage-bar");
     for (const o of ["color", "zones"]) {
       bar.appendChild(chip("(" + t(o === "zones" ? "stageByZone" : "stageByColor") + ")", stageOrder() === o, () => {
+        if (stageOrder() === o) return;
+        if (stageLeave) stageLeave();
         setPref("stageOrder", o);
         renderZones();
       }));
     }
     bar.appendChild(el("span", "p-filter-gap"));
     bar.appendChild(sizeChips(Math.max(0, SIZES.indexOf(state.size)), SIZES.length, (step) => {
+      if (SIZES[step] === state.size) return;
+      if (stageLeave) stageLeave();
       state.size = SIZES[step];
       setPref("size", state.size);
       renderZones();
@@ -4594,12 +4893,14 @@
     for (const [path, card] of cardCache) card.classList.toggle("selected", state.selection.has(path));
     // Auswahl im Fokus: die übrigen Bilder treten zurück
     document.body.classList.toggle("has-selection", state.selection.size > 0);
+    if (stageDraw && state.focus === STAGE) stageDraw();
     renderInfo();
   }
 
   // ---- Infopanel ----
 
   function allVisible() {
+    if (state.focus === STAGE && !state.query.trim() && stageList) return stageList;
     if (state.found) return state.found;
     const shown = state.focus != null && state.focus !== ALL && !state.query.trim() ? [state.focus] : state.zones.map((z) => z.path);
     return shown.flatMap((z) => state.lists.get(z) || []);
