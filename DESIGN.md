@@ -1256,14 +1256,17 @@ Die Einstellungen bleiben Seitenblatt (ein Vollbild-Versuch in 0.42.2 ist in
   unter der Navigation, ohne Seitenkopf. Mit Suche gilt die Trefferliste,
   Filter wirken mit.
 - **Leiste:** unten mittig, 20 px über der Kante, Glas wie das Menü
-  (`--menu-bg`, `--menu-shadow`, `blur(24px)`, `--r-lg`). Chips „(Zonen)“ und
-  „(Farbe)“ (`archiver.stageOrder`), daneben die Größenstufen wie im Raster.
-- **Ordnung:** Zonen: je Zone eine runde Insel (Zeilen gleicher Höhe, Breite
+  (`--menu-bg`, `--menu-shadow`, `blur(24px)`, `--r-lg`). Chips „(Wolke)“ und
+  „(Zonen)“ (`archiver.stageOrder`, im Code `color`/`zones`), daneben die
+  Größenstufen wie im Raster.
+- **Ordnung:** Ab Werk Wolke: der ganze Katalog als eine große runde Wolke,
+  sortiert wie das Spektrum der Stage (Farbton, dann Weiß, Grau, Schwarz;
+  Lukas 03.12.: „standardmäßig wird der gesamte Katalog als eine große Wolke
+  dargestellt“). Zonen: je Zone eine runde Insel (Zeilen gleicher Höhe, Breite
   folgt einem Kreis), darüber Name und Anzahl wie der Abschnittskopf; Klick
   aufs Label öffnet die Zone. Die Inseln als Landschaft: die größte in der
   Mitte, die anderen auf einer Spirale am ersten freien Platz, gestreckt aufs
-  Seitenverhältnis des Fensters. Farbe: eine Insel, sortiert wie das Spektrum
-  der Stage (Farbton, dann Weiß, Grau, Schwarz).
+  Seitenverhältnis des Fensters.
 - **Maß:** Zeilenhöhe = Größenstufe (`SIZES`), Seitenverhältnis 0.5–2,
   Abstand 12 % davon, zwischen Inseln 70 %.
 - **Bewegen:** Ziehen auf freier Fläche schiebt, Scrollen schiebt, Pinch oder

@@ -3933,7 +3933,7 @@
   // Raster, Auswahl, Lightbox und Rechtsklick (Auf der Stage öffnen) gelten.
   // Nichts wird gespeichert außer der Ordnung; die Lage gilt bis zum Neustart.
   const stageCam = { x: 0, y: 0, k: 1, key: "" };
-  const stageOrder = () => (pref("stageOrder", "zones") === "color" ? "color" : "zones");
+  const stageOrder = () => (pref("stageOrder", "color") === "zones" ? "zones" : "color"); // ab Werk eine große Wolke (Lukas 03.12.)
 
   // Runde Insel: Zeilen gleicher Höhe, ihre Breite folgt einem Kreis
   function stageIsland(list, s, gap) {
@@ -4124,7 +4124,7 @@
     wrap.appendChild(stageSection(state.found));
     // Leiste unten wie auf der Stage: Ordnung und Größe
     const bar = el("div", "p-stage-bar");
-    for (const o of ["zones", "color"]) {
+    for (const o of ["color", "zones"]) {
       bar.appendChild(chip("(" + t(o === "zones" ? "stageByZone" : "stageByColor") + ")", stageOrder() === o, () => {
         setPref("stageOrder", o);
         renderZones();
