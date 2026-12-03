@@ -8305,28 +8305,7 @@ html.mac.light[data-winalpha][data-glassmat="light"] body {
   touch-action: none;
 }
 .p-stageview.panning { cursor: grabbing; }
-.p-stage-plane {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform-origin: 0 0;
-}
-.p-stage-plane .card {
-  position: absolute;
-}
-.p-stage-label {
-  position: absolute;
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
-  gap: 8px;
-  height: 34px;
-  padding-bottom: 8px;
-  white-space: nowrap;
-  cursor: default;
-  transform: scale(calc(1 / var(--stage-k, 1)));
-  transform-origin: 50% 100%;
-}
+.p-stageview canvas { display: block; }
 .p-stageview .zone-card-empty { padding: 40vh 0 0; text-align: center; }
 .p-stage-bar {
   position: absolute;
