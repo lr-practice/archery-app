@@ -2,9 +2,9 @@
 
 ## App 0.50.0
 
-- Neu: Stage als Ansicht. In Alle Objekte gibt es neben Raster, Original und
-  Liste jetzt „Stage“: die ganze Bibliothek auf einer Fläche, je Zone eine
-  runde Insel oder alles nach Farbe. Ziehen oder Scrollen schiebt, Pinch zoomt,
+- Neu: Stage als eigener Reiter, gleich nach Alle Objekte. Eine Fläche über das
+  ganze Fenster zeigt die ganze Bibliothek als Landschaft: je Zone eine runde
+  Insel, oder alles nach Farbe. Ziehen oder Scrollen schiebt, Pinch zoomt,
   Doppelklick ins Leere passt ein. Auswahl, Lightbox und „Auf der Stage öffnen“
   funktionieren wie im Raster.
 

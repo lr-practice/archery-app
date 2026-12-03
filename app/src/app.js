@@ -540,6 +540,7 @@
   const ALL = "\u0000all";
   const DELETED = "\u0000deleted"; // „Zuletzt gelöscht“ (0.27)
   const SHOTS = "Screenshots"; // Ordner für Bildschirmfotos (0.47.0, library.rs SHOTS)
+  const STAGE = "\u0000stage"; // Stage als Reiter (0.50.0): alle Objekte als Landschaft
   const TYPES = "\u0000types"; // Typefaces (0.49.0), Schriften aus allen Zonen
   const TYPE_DIR = "Typefaces"; // Ordner für abgelegte Schriften (0.49.1, library.rs TYPEFACES)
   const isZone = (f) => f != null && !String(f).startsWith("\u0000");
@@ -573,7 +574,7 @@
     query: "",
     filters: { kind: null, color: null, orient: null, format: null, period: null, dup: false, label: null, site: null, by: null, fresh: false, rights: null },
     found: null, // Seite „Finden“: Treffer nach Rangfolge, null ohne Suche und Filter
-    view: ["grid", "original", "list", "stage"].includes(pref("view", "grid")) ? pref("view", "grid") : "grid", // „form“ (0.40.0) ist wieder raus
+    view: ["grid", "original", "list"].includes(pref("view", "grid")) ? pref("view", "grid") : "grid", // „form“ (0.40.0) ist wieder raus
     size: pref("size", 120),
     infoOpen: pref("infoOpen", false),
     selection: new Set(),
@@ -1252,6 +1253,8 @@
     } else {
       btns.push(navButton(t("navAll"), state.focus === ALL || !!state.query.trim(), () => setFocus(ALL)));
     }
+    // Stage (0.50.0): immer da, gleich nach Alle Objekte
+    if (!inZone && state.focus !== DELETED) btns.push(navButton(t("navStage"), state.focus === STAGE && !state.query.trim(), () => setFocus(STAGE)));
     if (hasShots() && !inZone && state.focus !== DELETED) btns.push(navButton(SHOTS, inShots, () => setFocus(SHOTS)));
     // Typefaces (0.49.0): immer da; in einer Familie folgt ihr Name
     if (!inZone && state.focus !== DELETED) {
@@ -1812,7 +1815,7 @@
     const scroll = key === lastViewKey ? grid.scrollTop : 0;
     lastViewKey = key;
 
-    grid.replaceChildren(home ? renderHome() : state.focus === TYPES && !words.length ? renderTypefaces() : state.focus === DELETED && !words.length && !filtering ? renderDeleted() : renderGallery(words.length > 0 || filtering));
+    grid.replaceChildren(home ? renderHome() : state.focus === TYPES && !words.length ? renderTypefaces() : state.focus === STAGE && !words.length ? renderStage() : state.focus === DELETED && !words.length && !filtering ? renderDeleted() : renderGallery(words.length > 0 || filtering));
     if (home) applyHomeCursor(false);
     layoutMasonry(true);
     grid.scrollTop = scroll;
@@ -3708,25 +3711,14 @@
       bar.appendChild(chip("(" + t("layoutSections") + ")", seg, () => setZoneLayout(shown[0].path, seg ? "mosaic" : "sections")));
       bar.appendChild(el("span", "p-filter-gap"));
     }
-    // Stage als Ansicht (0.50.0) nur in Alle Objekte und der Suche; in einer Zone gilt dann Raster
-    const staged = state.view === "stage" && !single;
-    if (staged) {
-      for (const o of ["zones", "color"]) {
-        bar.appendChild(chip("(" + t(o === "zones" ? "stageByZone" : "stageByColor") + ")", stageOrder() === o, () => {
-          setPref("stageOrder", o);
-          renderZones();
-        }));
-      }
-      bar.appendChild(el("span", "p-filter-gap"));
-    }
-    const views = single ? ["grid", "original", "list"] : ["grid", "original", "list", "stage"];
+    const views = ["grid", "original", "list"];
     for (const v of views) {
-      const c = chip("(" + t({ grid: "viewGrid", original: "viewOriginal", list: "viewList", stage: "viewStage" }[v]) + ")", state.view === v || (v === "grid" && single && state.view === "stage"), () => {
+      const c = chip("(" + t({ grid: "viewGrid", original: "viewOriginal", list: "viewList" }[v]) + ")", state.view === v, () => {
         state.view = v;
         setPref("view", v);
         render();
       });
-      c.title = t({ grid: "viewGridTitle", original: "viewOriginalTitle", list: "viewListTitle", stage: "viewStageTitle" }[v]);
+      c.title = t({ grid: "viewGridTitle", original: "viewOriginalTitle", list: "viewListTitle" }[v]);
       bar.appendChild(c);
     }
     bar.appendChild(sizeChips(Math.max(0, SIZES.indexOf(state.size)), SIZES.length, (step) => {
@@ -3738,10 +3730,6 @@
     wrap.appendChild(bar);
     if (filtersShown()) wrap.insertBefore(filterBar(), bar);
 
-    if (staged) {
-      wrap.appendChild(stageSection(state.found));
-      return wrap;
-    }
     // Suche oder Filter: eine Liste nach Relevanz statt nach Zonen
     if (state.found) {
       wrap.appendChild(foundSection(state.found));
@@ -3935,9 +3923,12 @@
     return card;
   }
 
-  // ---- Stage als Ansicht (0.50.0, Lukas 03.12.: „quasi die Stage als Ansicht“) ----
-  // Alle Objekte auf einer Fläche: je Zone eine runde Insel mit Label oder eine
-  // Wolke nach Farbe. Ziehen auf freier Fläche schiebt, Pinch oder ⌘-Scrollen
+  // ---- Stage als Reiter (0.50.0, Lukas 03.12.: „quasi die Stage als Ansicht“,
+  // dann „eine generelle Canvas, wo alle Bilder in einer Wolke/Landschaft
+  // dargestellt werden, bzw. das Stage-Feature prominenter platzieren“) ----
+  // Alle Objekte auf einer Fläche über das ganze Fenster: je Zone eine runde
+  // Insel mit Label, die Inseln als Landschaft um die größte, oder eine Wolke
+  // nach Farbe. Ziehen auf freier Fläche schiebt, Pinch oder ⌘-Scrollen
   // zoomt, Doppelklick ins Leere passt ein. Die Karten sind dieselben wie im
   // Raster, Auswahl, Lightbox und Rechtsklick (Auf der Stage öffnen) gelten.
   // Nichts wird gespeichert außer der Ordnung; die Lage gilt bis zum Neustart.
@@ -4000,51 +3991,54 @@
       view.appendChild(el("div", "zone-card-empty", found ? t("emptySearch") : t("emptyZone")));
       return view;
     }
-    // Inseln in Zeilen, ungefähr im Seitenverhältnis des Fensters
-    const islands = groups.map((g) => ({ g, ...stageIsland(g.items, s, gap) }));
+    // Landschaft: die größte Insel in der Mitte, die anderen auf einer Spirale
+    // daneben, jede am ersten freien Platz (breiter als hoch wie das Fenster)
     const label = order === "zones" ? 34 : 0;
     const space = s * 0.7;
-    const total = islands.reduce((a, l) => a + (l.W + space) * (l.H + label + space), 0);
-    const maxW = Math.max(...islands.map((l) => l.W), Math.sqrt(total * (innerWidth / Math.max(1, innerHeight - 200))));
-    const rows = [];
-    let row = null;
+    const islands = groups.map((g) => ({ g, ...stageIsland(g.items, s, gap) })).sort((a, b) => b.W * b.H - a.W * a.H);
+    const placed = [];
+    const hits = (x, y, w, h) => placed.some((q) => x < q.x + q.w + space && q.x < x + w + space && y < q.y + q.h + space && q.y < y + h + space);
+    const aspect = Math.max(1, innerWidth / Math.max(1, innerHeight - 120));
     for (const l of islands) {
-      if (!row || row.w + space + l.W > maxW) rows.push((row = { list: [], w: -space, h: 0 }));
-      row.list.push(l);
-      row.w += space + l.W;
-      row.h = Math.max(row.h, l.H + label);
-    }
-    const W = Math.max(...rows.map((r) => r.w));
-    let y = 0;
-    for (const r of rows) {
-      let x = (W - r.w) / 2;
-      for (const l of r.list) {
-        const top = y + (r.h - l.H - label) / 2;
-        if (l.g.zone) {
-          const head = el("div", "p-stage-label");
-          head.appendChild(zoneNameEl(l.g.zone));
-          head.appendChild(mono(found ? `${l.g.items.length} / ${l.g.zone.count}` : String(l.g.zone.count), "dim"));
-          head.style.left = x + "px";
-          head.style.top = top + "px";
-          head.style.width = l.W + "px";
-          const zone = l.g.zone.path;
-          head.addEventListener("click", () => setFocus(zone));
-          plane.appendChild(head);
+      const w = l.W;
+      const h = l.H + label;
+      for (let a = 0, r = 0; ; a += 0.35, r = (space * a) / 3) {
+        const x = Math.cos(a) * r * aspect - w / 2;
+        const y = Math.sin(a) * r - h / 2;
+        if (!hits(x, y, w, h)) {
+          placed.push(Object.assign(l, { x, y, w, h }));
+          break;
         }
-        l.g.items.forEach((it, i) => {
-          const p = l.pos[i];
-          const card = itemCard(it);
-          card.style.left = x + p.x + "px";
-          card.style.top = top + label + p.y + "px";
-          card.style.width = p.w + "px";
-          card.style.height = p.h + "px";
-          plane.appendChild(card);
-        });
-        x += l.W + space;
       }
-      y += r.h + space;
     }
-    const H = y - space;
+    const x0 = Math.min(...placed.map((q) => q.x));
+    const y0 = Math.min(...placed.map((q) => q.y));
+    const W = Math.max(...placed.map((q) => q.x + q.w)) - x0;
+    const H = Math.max(...placed.map((q) => q.y + q.h)) - y0;
+    for (const l of placed) {
+      const x = l.x - x0;
+      const top = l.y - y0;
+      if (l.g.zone) {
+        const head = el("div", "p-stage-label");
+        head.appendChild(zoneNameEl(l.g.zone));
+        head.appendChild(mono(found ? `${l.g.items.length} / ${l.g.zone.count}` : String(l.g.zone.count), "dim"));
+        head.style.left = x + "px";
+        head.style.top = top + "px";
+        head.style.width = l.W + "px";
+        const zone = l.g.zone.path;
+        head.addEventListener("click", () => setFocus(zone));
+        plane.appendChild(head);
+      }
+      l.g.items.forEach((it, i) => {
+        const p = l.pos[i];
+        const card = itemCard(it);
+        card.style.left = x + p.x + "px";
+        card.style.top = top + label + p.y + "px";
+        card.style.width = p.w + "px";
+        card.style.height = p.h + "px";
+        plane.appendChild(card);
+      });
+    }
     plane.style.width = W + "px";
     plane.style.height = H + "px";
 
@@ -4055,15 +4049,13 @@
     const fit = () => {
       const vw = view.clientWidth;
       const vh = view.clientHeight;
-      stageCam.k = Math.min(1, (vw * 0.94) / W, (vh * 0.9) / H);
+      stageCam.k = Math.min(1, (vw * 0.9) / W, (vh * 0.8) / H);
       stageCam.x = (vw - W * stageCam.k) / 2;
-      stageCam.y = Math.max(0, (vh - H * stageCam.k) / 2);
+      stageCam.y = (vh - H * stageCam.k) / 2;
       apply();
     };
     const key = [order, s, groups.reduce((a, g) => a + g.items.length, 0), !!found].join("|");
     requestAnimationFrame(() => {
-      // Fläche bis zur Unterkante des Fensters
-      view.style.height = Math.max(240, innerHeight - view.getBoundingClientRect().top) + "px";
       if (stageCam.key !== key) {
         stageCam.key = key;
         fit();
@@ -4125,6 +4117,27 @@
       if (!e.target.closest(".card, .p-stage-label")) fit();
     });
     return view;
+  }
+
+  function renderStage() {
+    const wrap = el("div", "p-stage-page");
+    wrap.appendChild(stageSection(state.found));
+    // Leiste unten wie auf der Stage: Ordnung und Größe
+    const bar = el("div", "p-stage-bar");
+    for (const o of ["zones", "color"]) {
+      bar.appendChild(chip("(" + t(o === "zones" ? "stageByZone" : "stageByColor") + ")", stageOrder() === o, () => {
+        setPref("stageOrder", o);
+        renderZones();
+      }));
+    }
+    bar.appendChild(el("span", "p-filter-gap"));
+    bar.appendChild(sizeChips(Math.max(0, SIZES.indexOf(state.size)), SIZES.length, (step) => {
+      state.size = SIZES[step];
+      setPref("size", state.size);
+      renderZones();
+    }));
+    wrap.appendChild(bar);
+    return wrap;
   }
 
   function zoneNameEl(zone) {

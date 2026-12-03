@@ -1243,31 +1243,40 @@ Die Einstellungen bleiben Seitenblatt (ein Vollbild-Versuch in 0.42.2 ist in
 - **Ausnahme Farbe:** Die Farbfelder im Tester (Papier, Rot, Blau) sind
   Inhalt zum Testen der Schrift, keine Oberfläche. Sonst gelten die Tokens.
 
-### 4.30 Stage als Ansicht (App 0.50.0, Lukas 03.12., `.p-stageview`, `stageSection`)
+### 4.30 Stage als Reiter (App 0.50.0, Lukas 03.12., `.p-stage-page`, `renderStage`, `stageSection`)
 
-- **Zweck:** Die ganze Bibliothek auf einer Fläche wie die Stage, dauerhaft
-  statt nur für eine Auswahl (Lukas 03.12.: „eine Ansicht in der Art der Cloud,
-  wo man alle Referenzen sieht“, „quasi die Stage als Ansicht“).
-- **Ort:** vierte Ansicht „(Stage)“ neben Raster, Original und Liste, nur in
-  Alle Objekte und in Suche/Filter. In einer Zone gilt dann Raster (der Chip
-  Raster ist dort aktiv). Gemerkt wie die anderen Ansichten (`archiver.view`).
-- **Ordnung:** Chips „(Zonen)“ und „(Farbe)“ vor den Ansichten
-  (`archiver.stageOrder`). Zonen: je Zone eine runde Insel (Zeilen gleicher
-  Höhe, Breite folgt einem Kreis), darüber Name und Anzahl wie der
-  Abschnittskopf; Klick aufs Label öffnet die Zone. Inseln in Zeilen,
-  ungefähr im Seitenverhältnis des Fensters. Farbe: eine Insel, sortiert wie
-  das Spektrum der Stage (Farbton, dann Weiß, Grau, Schwarz).
-- **Maß:** Zeilenhöhe = Größenstufe der Leiste (`SIZES`), Seitenverhältnis
-  0.5–2, Abstand 12 % davon, zwischen Inseln 70 %.
+- **Zweck:** Eine Canvas, auf der alle Bilder als Wolke/Landschaft liegen, wie
+  die Stage, aber für die ganze Bibliothek (Lukas 03.12.: „eine Ansicht in der
+  Art der Cloud, wo man alle Referenzen sieht“, „quasi die Stage als Ansicht“,
+  dann „eine generelle Canvas … bzw. das Stage-Feature prominenter platzieren“).
+  Erst als vierte Ansicht in Alle Objekte gebaut, noch vor dem ersten Build
+  zum eigenen Reiter gemacht.
+- **Ort:** Reiter „Stage“ in der Navigation direkt nach „Alle Objekte“, immer
+  da (außer in einer Zone und in Zuletzt gelöscht). Die Fläche füllt das Fenster
+  unter der Navigation, ohne Seitenkopf. Mit Suche gilt die Trefferliste,
+  Filter wirken mit.
+- **Leiste:** unten mittig, 20 px über der Kante, Glas wie das Menü
+  (`--menu-bg`, `--menu-shadow`, `blur(24px)`, `--r-lg`). Chips „(Zonen)“ und
+  „(Farbe)“ (`archiver.stageOrder`), daneben die Größenstufen wie im Raster.
+- **Ordnung:** Zonen: je Zone eine runde Insel (Zeilen gleicher Höhe, Breite
+  folgt einem Kreis), darüber Name und Anzahl wie der Abschnittskopf; Klick
+  aufs Label öffnet die Zone. Die Inseln als Landschaft: die größte in der
+  Mitte, die anderen auf einer Spirale am ersten freien Platz, gestreckt aufs
+  Seitenverhältnis des Fensters. Farbe: eine Insel, sortiert wie das Spektrum
+  der Stage (Farbton, dann Weiß, Grau, Schwarz).
+- **Maß:** Zeilenhöhe = Größenstufe (`SIZES`), Seitenverhältnis 0.5–2,
+  Abstand 12 % davon, zwischen Inseln 70 %.
 - **Bewegen:** Ziehen auf freier Fläche schiebt, Scrollen schiebt, Pinch oder
-  ⌘/⌃-Scrollen zoomt (0.05–4) um den Zeiger, Doppelklick ins Leere passt ein.
-  Labels bleiben beim Zoomen gleich groß. Die Lage gilt bis zum Neustart oder
-  bis sich Ordnung, Größe oder Menge ändern, dann passt sie neu ein.
+  ⌘/⌃-Scrollen zoomt (0.05–4) um den Zeiger, Doppelklick ins Leere passt ein
+  (90 % Breite, 80 % Höhe, höchstens 1:1). Labels bleiben beim Zoomen gleich
+  groß. Die Lage gilt bis zum Neustart oder bis sich Ordnung, Größe oder Menge
+  ändern, dann passt sie neu ein.
 - **Objekte:** dieselben Karten wie im Raster: Klick wählt, Doppelklick
   Lightbox, Rechtsklick wie in den Zonen (Auf der Stage öffnen), Ziehen nach
   außen. Kein freies Verschieben, nichts wird gespeichert.
-- **Nicht:** keine Fläche, kein Rahmen, keine Bewegung beim Wechsel (darum
-  nichts für `prefers-reduced-motion`). Die Extension kennt die Ansicht nicht.
+- **Nicht:** keine eigene Fläche oder Rahmen um die Canvas, keine Bewegung beim
+  Wechsel (darum nichts für `prefers-reduced-motion`). Die Extension kennt den
+  Reiter nicht.
 
 ## 5. Bekannte Abweichungen
 
