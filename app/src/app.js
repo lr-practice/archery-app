@@ -540,6 +540,7 @@
   const ALL = "\u0000all";
   const DELETED = "\u0000deleted"; // „Zuletzt gelöscht“ (0.27)
   const SHOTS = "Screenshots"; // Ordner für Bildschirmfotos (0.47.0, library.rs SHOTS)
+  const STAGE = "\u0000stage"; // Stage als Reiter (0.50.0): alle Objekte als Landschaft
   const TYPES = "\u0000types"; // Typefaces (0.49.0), Schriften aus allen Zonen
   const TYPE_DIR = "Typefaces"; // Ordner für abgelegte Schriften (0.49.1, library.rs TYPEFACES)
   const isZone = (f) => f != null && !String(f).startsWith("\u0000");
@@ -1252,6 +1253,8 @@
     } else {
       btns.push(navButton(t("navAll"), state.focus === ALL || !!state.query.trim(), () => setFocus(ALL)));
     }
+    // Stage (0.50.0): immer da, gleich nach Alle Objekte
+    if (!inZone && state.focus !== DELETED) btns.push(navButton(t("navStage"), state.focus === STAGE && !state.query.trim(), () => setFocus(STAGE)));
     if (hasShots() && !inZone && state.focus !== DELETED) btns.push(navButton(SHOTS, inShots, () => setFocus(SHOTS)));
     // Typefaces (0.49.0): immer da; in einer Familie folgt ihr Name
     if (!inZone && state.focus !== DELETED) {
@@ -1812,7 +1815,7 @@
     const scroll = key === lastViewKey ? grid.scrollTop : 0;
     lastViewKey = key;
 
-    grid.replaceChildren(home ? renderHome() : state.focus === TYPES && !words.length ? renderTypefaces() : state.focus === DELETED && !words.length && !filtering ? renderDeleted() : renderGallery(words.length > 0 || filtering));
+    grid.replaceChildren(home ? renderHome() : state.focus === TYPES && !words.length ? renderTypefaces() : state.focus === STAGE && !words.length ? renderStage() : state.focus === DELETED && !words.length && !filtering ? renderDeleted() : renderGallery(words.length > 0 || filtering));
     if (home) applyHomeCursor(false);
     layoutMasonry(true);
     grid.scrollTop = scroll;
@@ -3918,6 +3921,223 @@
     if (!list.length) body.appendChild(el("div", "zone-card-empty", t("emptySearch")));
     card.appendChild(body);
     return card;
+  }
+
+  // ---- Stage als Reiter (0.50.0, Lukas 03.12.: „quasi die Stage als Ansicht“,
+  // dann „eine generelle Canvas, wo alle Bilder in einer Wolke/Landschaft
+  // dargestellt werden, bzw. das Stage-Feature prominenter platzieren“) ----
+  // Alle Objekte auf einer Fläche über das ganze Fenster: je Zone eine runde
+  // Insel mit Label, die Inseln als Landschaft um die größte, oder eine Wolke
+  // nach Farbe. Ziehen auf freier Fläche schiebt, Pinch oder ⌘-Scrollen
+  // zoomt, Doppelklick ins Leere passt ein. Die Karten sind dieselben wie im
+  // Raster, Auswahl, Lightbox und Rechtsklick (Auf der Stage öffnen) gelten.
+  // Nichts wird gespeichert außer der Ordnung; die Lage gilt bis zum Neustart.
+  const stageCam = { x: 0, y: 0, k: 1, key: "" };
+  const stageOrder = () => (pref("stageOrder", "color") === "zones" ? "zones" : "color"); // ab Werk eine große Wolke (Lukas 03.12.)
+
+  // Runde Insel: Zeilen gleicher Höhe, ihre Breite folgt einem Kreis
+  function stageIsland(list, s, gap) {
+    const ws = list.map((it) => s * Math.min(2, Math.max(0.5, it.width && it.height && !quoteOf(it) ? it.width / it.height : 1)));
+    const area = ws.reduce((a, w) => a + (w + gap) * (s + gap), 0);
+    let R = Math.max(s, Math.sqrt(area / Math.PI));
+    for (;;) {
+      const rows = [];
+      let i = 0;
+      for (let y = -R + (s + gap) / 2; y < R && i < ws.length; y += s + gap) {
+        const max = Math.max(s * 1.5, 2 * Math.sqrt(Math.max(0, R * R - y * y)));
+        const row = { y, items: [], w: 0 };
+        while (i < ws.length && (!row.items.length || row.w + gap + ws[i] <= max)) {
+          row.w += (row.items.length ? gap : 0) + ws[i];
+          row.items.push(i++);
+        }
+        rows.push(row);
+      }
+      if (i < ws.length) {
+        R *= 1.08;
+        continue;
+      }
+      const W = Math.max(...rows.map((r) => r.w));
+      const pos = [];
+      rows.forEach((r, n) => {
+        let x = (W - r.w) / 2;
+        for (const j of r.items) {
+          pos[j] = { x, y: n * (s + gap), w: ws[j], h: s };
+          x += ws[j] + gap;
+        }
+      });
+      return { pos, W, H: rows.length * (s + gap) - gap };
+    }
+  }
+
+  function stageSection(found) {
+    const order = stageOrder();
+    const s = state.size;
+    const gap = Math.round(s * 0.12);
+    const groups = [];
+    if (order === "color") {
+      const key = window.ArchiverCloud ? window.ArchiverCloud.colorKey : () => 0;
+      const all = found || state.zones.flatMap((z) => state.lists.get(z.path) || []);
+      groups.push({ items: all.map((it) => [key(it), it]).sort((a, b) => a[0] - b[0]).map((x) => x[1]) });
+    } else {
+      for (const z of state.zones) {
+        const items = found ? found.filter((it) => it.zone === z.path) : state.lists.get(z.path) || [];
+        if (items.length) groups.push({ zone: z, items });
+      }
+    }
+    const view = el("div", "p-stageview");
+    const plane = el("div", "p-stage-plane");
+    view.appendChild(plane);
+    if (!groups.length) {
+      view.appendChild(el("div", "zone-card-empty", found ? t("emptySearch") : t("emptyZone")));
+      return view;
+    }
+    // Landschaft: die größte Insel in der Mitte, die anderen auf einer Spirale
+    // daneben, jede am ersten freien Platz (breiter als hoch wie das Fenster)
+    const label = order === "zones" ? 34 : 0;
+    const space = s * 0.7;
+    const islands = groups.map((g) => ({ g, ...stageIsland(g.items, s, gap) })).sort((a, b) => b.W * b.H - a.W * a.H);
+    const placed = [];
+    const hits = (x, y, w, h) => placed.some((q) => x < q.x + q.w + space && q.x < x + w + space && y < q.y + q.h + space && q.y < y + h + space);
+    const aspect = Math.max(1, innerWidth / Math.max(1, innerHeight - 120));
+    for (const l of islands) {
+      const w = l.W;
+      const h = l.H + label;
+      for (let a = 0, r = 0; ; a += 0.35, r = (space * a) / 3) {
+        const x = Math.cos(a) * r * aspect - w / 2;
+        const y = Math.sin(a) * r - h / 2;
+        if (!hits(x, y, w, h)) {
+          placed.push(Object.assign(l, { x, y, w, h }));
+          break;
+        }
+      }
+    }
+    const x0 = Math.min(...placed.map((q) => q.x));
+    const y0 = Math.min(...placed.map((q) => q.y));
+    const W = Math.max(...placed.map((q) => q.x + q.w)) - x0;
+    const H = Math.max(...placed.map((q) => q.y + q.h)) - y0;
+    for (const l of placed) {
+      const x = l.x - x0;
+      const top = l.y - y0;
+      if (l.g.zone) {
+        const head = el("div", "p-stage-label");
+        head.appendChild(zoneNameEl(l.g.zone));
+        head.appendChild(mono(found ? `${l.g.items.length} / ${l.g.zone.count}` : String(l.g.zone.count), "dim"));
+        head.style.left = x + "px";
+        head.style.top = top + "px";
+        head.style.width = l.W + "px";
+        const zone = l.g.zone.path;
+        head.addEventListener("click", () => setFocus(zone));
+        plane.appendChild(head);
+      }
+      l.g.items.forEach((it, i) => {
+        const p = l.pos[i];
+        const card = itemCard(it);
+        card.style.left = x + p.x + "px";
+        card.style.top = top + label + p.y + "px";
+        card.style.width = p.w + "px";
+        card.style.height = p.h + "px";
+        plane.appendChild(card);
+      });
+    }
+    plane.style.width = W + "px";
+    plane.style.height = H + "px";
+
+    const apply = () => {
+      plane.style.transform = `translate(${stageCam.x}px, ${stageCam.y}px) scale(${stageCam.k})`;
+      plane.style.setProperty("--stage-k", stageCam.k); // Labels bleiben lesbar, egal wie weit gezoomt
+    };
+    const fit = () => {
+      const vw = view.clientWidth;
+      const vh = view.clientHeight;
+      stageCam.k = Math.min(1, (vw * 0.9) / W, (vh * 0.8) / H);
+      stageCam.x = (vw - W * stageCam.k) / 2;
+      stageCam.y = (vh - H * stageCam.k) / 2;
+      apply();
+    };
+    const key = [order, s, groups.reduce((a, g) => a + g.items.length, 0), !!found].join("|");
+    requestAnimationFrame(() => {
+      if (stageCam.key !== key) {
+        stageCam.key = key;
+        fit();
+      } else apply();
+    });
+    const zoomAt = (f, cx, cy) => {
+      const k = Math.min(4, Math.max(0.05, stageCam.k * f));
+      stageCam.x = cx - ((cx - stageCam.x) * k) / stageCam.k;
+      stageCam.y = cy - ((cy - stageCam.y) * k) / stageCam.k;
+      stageCam.k = k;
+      apply();
+    };
+    view.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const r = view.getBoundingClientRect();
+      if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top);
+      else {
+        stageCam.x -= e.deltaX;
+        stageCam.y -= e.deltaY;
+        apply();
+      }
+    }, { passive: false });
+    // Safari/WKWebView: Pinch kommt als gesture*, nicht als ⌃-Scrollen
+    let g0 = 1;
+    view.addEventListener("gesturestart", (e) => (e.preventDefault(), (g0 = 1)));
+    view.addEventListener("gesturechange", (e) => {
+      e.preventDefault();
+      const r = view.getBoundingClientRect();
+      zoomAt(e.scale / g0, e.clientX - r.left, e.clientY - r.top);
+      g0 = e.scale;
+    });
+    let pan = null;
+    view.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || e.target.closest(".card, .p-stage-label")) return;
+      pan = { x: e.clientX, y: e.clientY, moved: false };
+      view.setPointerCapture(e.pointerId);
+    });
+    view.addEventListener("pointermove", (e) => {
+      if (!pan) return;
+      const dx = e.clientX - pan.x;
+      const dy = e.clientY - pan.y;
+      if (!pan.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      pan.moved = true;
+      view.classList.add("panning");
+      stageCam.x += dx;
+      stageCam.y += dy;
+      pan.x = e.clientX;
+      pan.y = e.clientY;
+      apply();
+    });
+    const end = () => {
+      if (pan && !pan.moved && state.selection.size) selectOnly(null);
+      pan = null;
+      view.classList.remove("panning");
+    };
+    view.addEventListener("pointerup", end);
+    view.addEventListener("pointercancel", end);
+    view.addEventListener("dblclick", (e) => {
+      if (!e.target.closest(".card, .p-stage-label")) fit();
+    });
+    return view;
+  }
+
+  function renderStage() {
+    const wrap = el("div", "p-stage-page");
+    wrap.appendChild(stageSection(state.found));
+    // Leiste unten wie auf der Stage: Ordnung und Größe
+    const bar = el("div", "p-stage-bar");
+    for (const o of ["color", "zones"]) {
+      bar.appendChild(chip("(" + t(o === "zones" ? "stageByZone" : "stageByColor") + ")", stageOrder() === o, () => {
+        setPref("stageOrder", o);
+        renderZones();
+      }));
+    }
+    bar.appendChild(el("span", "p-filter-gap"));
+    bar.appendChild(sizeChips(Math.max(0, SIZES.indexOf(state.size)), SIZES.length, (step) => {
+      state.size = SIZES[step];
+      setPref("size", state.size);
+      renderZones();
+    }));
+    wrap.appendChild(bar);
+    return wrap;
   }
 
   function zoneNameEl(zone) {
@@ -8449,7 +8669,7 @@
       const card = e.target.closest(".card:not(.del)");
       suppressClick = false;
       if (!card) {
-        const control = e.target.closest("button, input, select, a, .p-bar, .p-section-head, .p-head-title, .zone-menu, .zone-card-name, .p-card, .p-row");
+        const control = e.target.closest("button, input, select, a, .p-bar, .p-section-head, .p-head-title, .zone-menu, .zone-card-name, .p-card, .p-row, .p-stageview");
         if (!control && state.selection.size && !(e.metaKey || e.ctrlKey || e.shiftKey)) selectOnly(null);
         return;
       }
