@@ -147,6 +147,14 @@
     return best;
   }
 
+  // Spektrum, auch für die Stage als Ansicht (app.js, Ordnung Farbe)
+  function hueKey(n) {
+    const h = mainHue(n);
+    if (h) return (HUES[h] + 15) % 360;
+    const v = vecOf(n);
+    return 400 + NEUTRAL.reduce((a, name, i) => a + v[COLOR_NAMES.indexOf(name)] * i * 30, 0);
+  }
+
   function suggestions() {
     const focus = { item: C.focus };
     const inCloud = new Set(C.nodes.map((n) => keyOf(n.item)));
@@ -533,13 +541,7 @@
 
     // Spektrum: nach Farbton, Unbuntes von Weiß nach Schwarz am Ende
     spectrum(ns, b) {
-      const key = (n) => {
-        const h = mainHue(n);
-        if (h) return (HUES[h] + 15) % 360;
-        const v = vecOf(n);
-        return 400 + NEUTRAL.reduce((a, name, i) => a + v[COLOR_NAMES.indexOf(name)] * i * 30, 0);
-      };
-      rows(ns.slice().sort((p, q) => key(p) - key(q)), b, b.h / 2.2);
+      rows(ns.slice().sort((p, q) => hueKey(p) - hueKey(q)), b, b.h / 2.2);
     },
 
     // Strang: jedes Objekt hängt am ähnlichsten, ein Faden läuft durch
@@ -1539,5 +1541,5 @@
     A = api;
   }
 
-  window.ArchiverCloud = { init, open, close, isOpen, key };
+  window.ArchiverCloud = { init, open, close, isOpen, key, colorKey: (item) => hueKey({ item }) };
 })();

@@ -573,7 +573,7 @@
     query: "",
     filters: { kind: null, color: null, orient: null, format: null, period: null, dup: false, label: null, site: null, by: null, fresh: false, rights: null },
     found: null, // Seite „Finden“: Treffer nach Rangfolge, null ohne Suche und Filter
-    view: ["grid", "original", "list"].includes(pref("view", "grid")) ? pref("view", "grid") : "grid", // „form“ (0.40.0) ist wieder raus
+    view: ["grid", "original", "list", "stage"].includes(pref("view", "grid")) ? pref("view", "grid") : "grid", // „form“ (0.40.0) ist wieder raus
     size: pref("size", 120),
     infoOpen: pref("infoOpen", false),
     selection: new Set(),
@@ -3708,14 +3708,25 @@
       bar.appendChild(chip("(" + t("layoutSections") + ")", seg, () => setZoneLayout(shown[0].path, seg ? "mosaic" : "sections")));
       bar.appendChild(el("span", "p-filter-gap"));
     }
-    const views = ["grid", "original", "list"];
+    // Stage als Ansicht (0.50.0) nur in Alle Objekte und der Suche; in einer Zone gilt dann Raster
+    const staged = state.view === "stage" && !single;
+    if (staged) {
+      for (const o of ["zones", "color"]) {
+        bar.appendChild(chip("(" + t(o === "zones" ? "stageByZone" : "stageByColor") + ")", stageOrder() === o, () => {
+          setPref("stageOrder", o);
+          renderZones();
+        }));
+      }
+      bar.appendChild(el("span", "p-filter-gap"));
+    }
+    const views = single ? ["grid", "original", "list"] : ["grid", "original", "list", "stage"];
     for (const v of views) {
-      const c = chip("(" + t({ grid: "viewGrid", original: "viewOriginal", list: "viewList" }[v]) + ")", state.view === v, () => {
+      const c = chip("(" + t({ grid: "viewGrid", original: "viewOriginal", list: "viewList", stage: "viewStage" }[v]) + ")", state.view === v || (v === "grid" && single && state.view === "stage"), () => {
         state.view = v;
         setPref("view", v);
         render();
       });
-      c.title = t({ grid: "viewGridTitle", original: "viewOriginalTitle", list: "viewListTitle" }[v]);
+      c.title = t({ grid: "viewGridTitle", original: "viewOriginalTitle", list: "viewListTitle", stage: "viewStageTitle" }[v]);
       bar.appendChild(c);
     }
     bar.appendChild(sizeChips(Math.max(0, SIZES.indexOf(state.size)), SIZES.length, (step) => {
@@ -3727,6 +3738,10 @@
     wrap.appendChild(bar);
     if (filtersShown()) wrap.insertBefore(filterBar(), bar);
 
+    if (staged) {
+      wrap.appendChild(stageSection(state.found));
+      return wrap;
+    }
     // Suche oder Filter: eine Liste nach Relevanz statt nach Zonen
     if (state.found) {
       wrap.appendChild(foundSection(state.found));
@@ -3918,6 +3933,198 @@
     if (!list.length) body.appendChild(el("div", "zone-card-empty", t("emptySearch")));
     card.appendChild(body);
     return card;
+  }
+
+  // ---- Stage als Ansicht (0.50.0, Lukas 03.12.: „quasi die Stage als Ansicht“) ----
+  // Alle Objekte auf einer Fläche: je Zone eine runde Insel mit Label oder eine
+  // Wolke nach Farbe. Ziehen auf freier Fläche schiebt, Pinch oder ⌘-Scrollen
+  // zoomt, Doppelklick ins Leere passt ein. Die Karten sind dieselben wie im
+  // Raster, Auswahl, Lightbox und Rechtsklick (Auf der Stage öffnen) gelten.
+  // Nichts wird gespeichert außer der Ordnung; die Lage gilt bis zum Neustart.
+  const stageCam = { x: 0, y: 0, k: 1, key: "" };
+  const stageOrder = () => (pref("stageOrder", "zones") === "color" ? "color" : "zones");
+
+  // Runde Insel: Zeilen gleicher Höhe, ihre Breite folgt einem Kreis
+  function stageIsland(list, s, gap) {
+    const ws = list.map((it) => s * Math.min(2, Math.max(0.5, it.width && it.height && !quoteOf(it) ? it.width / it.height : 1)));
+    const area = ws.reduce((a, w) => a + (w + gap) * (s + gap), 0);
+    let R = Math.max(s, Math.sqrt(area / Math.PI));
+    for (;;) {
+      const rows = [];
+      let i = 0;
+      for (let y = -R + (s + gap) / 2; y < R && i < ws.length; y += s + gap) {
+        const max = Math.max(s * 1.5, 2 * Math.sqrt(Math.max(0, R * R - y * y)));
+        const row = { y, items: [], w: 0 };
+        while (i < ws.length && (!row.items.length || row.w + gap + ws[i] <= max)) {
+          row.w += (row.items.length ? gap : 0) + ws[i];
+          row.items.push(i++);
+        }
+        rows.push(row);
+      }
+      if (i < ws.length) {
+        R *= 1.08;
+        continue;
+      }
+      const W = Math.max(...rows.map((r) => r.w));
+      const pos = [];
+      rows.forEach((r, n) => {
+        let x = (W - r.w) / 2;
+        for (const j of r.items) {
+          pos[j] = { x, y: n * (s + gap), w: ws[j], h: s };
+          x += ws[j] + gap;
+        }
+      });
+      return { pos, W, H: rows.length * (s + gap) - gap };
+    }
+  }
+
+  function stageSection(found) {
+    const order = stageOrder();
+    const s = state.size;
+    const gap = Math.round(s * 0.12);
+    const groups = [];
+    if (order === "color") {
+      const key = window.ArchiverCloud ? window.ArchiverCloud.colorKey : () => 0;
+      const all = found || state.zones.flatMap((z) => state.lists.get(z.path) || []);
+      groups.push({ items: all.map((it) => [key(it), it]).sort((a, b) => a[0] - b[0]).map((x) => x[1]) });
+    } else {
+      for (const z of state.zones) {
+        const items = found ? found.filter((it) => it.zone === z.path) : state.lists.get(z.path) || [];
+        if (items.length) groups.push({ zone: z, items });
+      }
+    }
+    const view = el("div", "p-stageview");
+    const plane = el("div", "p-stage-plane");
+    view.appendChild(plane);
+    if (!groups.length) {
+      view.appendChild(el("div", "zone-card-empty", found ? t("emptySearch") : t("emptyZone")));
+      return view;
+    }
+    // Inseln in Zeilen, ungefähr im Seitenverhältnis des Fensters
+    const islands = groups.map((g) => ({ g, ...stageIsland(g.items, s, gap) }));
+    const label = order === "zones" ? 34 : 0;
+    const space = s * 0.7;
+    const total = islands.reduce((a, l) => a + (l.W + space) * (l.H + label + space), 0);
+    const maxW = Math.max(...islands.map((l) => l.W), Math.sqrt(total * (innerWidth / Math.max(1, innerHeight - 200))));
+    const rows = [];
+    let row = null;
+    for (const l of islands) {
+      if (!row || row.w + space + l.W > maxW) rows.push((row = { list: [], w: -space, h: 0 }));
+      row.list.push(l);
+      row.w += space + l.W;
+      row.h = Math.max(row.h, l.H + label);
+    }
+    const W = Math.max(...rows.map((r) => r.w));
+    let y = 0;
+    for (const r of rows) {
+      let x = (W - r.w) / 2;
+      for (const l of r.list) {
+        const top = y + (r.h - l.H - label) / 2;
+        if (l.g.zone) {
+          const head = el("div", "p-stage-label");
+          head.appendChild(zoneNameEl(l.g.zone));
+          head.appendChild(mono(found ? `${l.g.items.length} / ${l.g.zone.count}` : String(l.g.zone.count), "dim"));
+          head.style.left = x + "px";
+          head.style.top = top + "px";
+          head.style.width = l.W + "px";
+          const zone = l.g.zone.path;
+          head.addEventListener("click", () => setFocus(zone));
+          plane.appendChild(head);
+        }
+        l.g.items.forEach((it, i) => {
+          const p = l.pos[i];
+          const card = itemCard(it);
+          card.style.left = x + p.x + "px";
+          card.style.top = top + label + p.y + "px";
+          card.style.width = p.w + "px";
+          card.style.height = p.h + "px";
+          plane.appendChild(card);
+        });
+        x += l.W + space;
+      }
+      y += r.h + space;
+    }
+    const H = y - space;
+    plane.style.width = W + "px";
+    plane.style.height = H + "px";
+
+    const apply = () => {
+      plane.style.transform = `translate(${stageCam.x}px, ${stageCam.y}px) scale(${stageCam.k})`;
+      plane.style.setProperty("--stage-k", stageCam.k); // Labels bleiben lesbar, egal wie weit gezoomt
+    };
+    const fit = () => {
+      const vw = view.clientWidth;
+      const vh = view.clientHeight;
+      stageCam.k = Math.min(1, (vw * 0.94) / W, (vh * 0.9) / H);
+      stageCam.x = (vw - W * stageCam.k) / 2;
+      stageCam.y = Math.max(0, (vh - H * stageCam.k) / 2);
+      apply();
+    };
+    const key = [order, s, groups.reduce((a, g) => a + g.items.length, 0), !!found].join("|");
+    requestAnimationFrame(() => {
+      // Fläche bis zur Unterkante des Fensters
+      view.style.height = Math.max(240, innerHeight - view.getBoundingClientRect().top) + "px";
+      if (stageCam.key !== key) {
+        stageCam.key = key;
+        fit();
+      } else apply();
+    });
+    const zoomAt = (f, cx, cy) => {
+      const k = Math.min(4, Math.max(0.05, stageCam.k * f));
+      stageCam.x = cx - ((cx - stageCam.x) * k) / stageCam.k;
+      stageCam.y = cy - ((cy - stageCam.y) * k) / stageCam.k;
+      stageCam.k = k;
+      apply();
+    };
+    view.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const r = view.getBoundingClientRect();
+      if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top);
+      else {
+        stageCam.x -= e.deltaX;
+        stageCam.y -= e.deltaY;
+        apply();
+      }
+    }, { passive: false });
+    // Safari/WKWebView: Pinch kommt als gesture*, nicht als ⌃-Scrollen
+    let g0 = 1;
+    view.addEventListener("gesturestart", (e) => (e.preventDefault(), (g0 = 1)));
+    view.addEventListener("gesturechange", (e) => {
+      e.preventDefault();
+      const r = view.getBoundingClientRect();
+      zoomAt(e.scale / g0, e.clientX - r.left, e.clientY - r.top);
+      g0 = e.scale;
+    });
+    let pan = null;
+    view.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || e.target.closest(".card, .p-stage-label")) return;
+      pan = { x: e.clientX, y: e.clientY, moved: false };
+      view.setPointerCapture(e.pointerId);
+    });
+    view.addEventListener("pointermove", (e) => {
+      if (!pan) return;
+      const dx = e.clientX - pan.x;
+      const dy = e.clientY - pan.y;
+      if (!pan.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      pan.moved = true;
+      view.classList.add("panning");
+      stageCam.x += dx;
+      stageCam.y += dy;
+      pan.x = e.clientX;
+      pan.y = e.clientY;
+      apply();
+    });
+    const end = () => {
+      if (pan && !pan.moved && state.selection.size) selectOnly(null);
+      pan = null;
+      view.classList.remove("panning");
+    };
+    view.addEventListener("pointerup", end);
+    view.addEventListener("pointercancel", end);
+    view.addEventListener("dblclick", (e) => {
+      if (!e.target.closest(".card, .p-stage-label")) fit();
+    });
+    return view;
   }
 
   function zoneNameEl(zone) {
@@ -8449,7 +8656,7 @@
       const card = e.target.closest(".card:not(.del)");
       suppressClick = false;
       if (!card) {
-        const control = e.target.closest("button, input, select, a, .p-bar, .p-section-head, .p-head-title, .zone-menu, .zone-card-name, .p-card, .p-row");
+        const control = e.target.closest("button, input, select, a, .p-bar, .p-section-head, .p-head-title, .zone-menu, .zone-card-name, .p-card, .p-row, .p-stageview");
         if (!control && state.selection.size && !(e.metaKey || e.ctrlKey || e.shiftKey)) selectOnly(null);
         return;
       }
