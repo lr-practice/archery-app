@@ -1194,6 +1194,19 @@ async fn typefaces(state: State<'_, AppState>) -> Result<Typefaces, String> {
     .map_err(|e| e.to_string())
 }
 
+/// Schriftdatei als Bytes für die Vorschau (0.50.2). Über das Asset-Protokoll
+/// lud WebKit Schriften nicht (Fonts brauchen CORS), dann stand überall die
+/// Grundschrift da. Nur Schriftdateien, sonst nichts.
+#[tauri::command]
+async fn font_data(path: String) -> Result<tauri::ipc::Response, String> {
+    let p = std::path::PathBuf::from(&path);
+    if !fonts::is_font(&p) {
+        return Err("not-a-font".into());
+    }
+    let bytes = tauri::async_runtime::spawn_blocking(move || std::fs::read(&p)).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
 #[tauri::command]
 async fn set_font_active(paths: Vec<String>, on: bool) -> Result<Vec<String>, String> {
     tauri::async_runtime::spawn_blocking(move || fonts::set_active(&paths, on).map(|_| fonts::active_families()))
@@ -1849,6 +1862,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             start_info,
             typefaces,
+            font_data,
             set_font_active,
             bridge_browsers,
             extension_status,

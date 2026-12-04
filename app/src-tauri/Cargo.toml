@@ -1,6 +1,6 @@
 [package]
 name = "archiver-app"
-version = "0.50.1"
+version = "0.50.2"
 description = "Archiver: Referenzbibliothek für den Mac"
 edition = "2021"
 publish = false
@@ -32,6 +32,9 @@ trash = "5"
 dirs = "6"
 base64 = "0.22"
 ttf-parser = "0.25"
+# WOFF/WOFF2 entpacken, um Namen zu lesen (Typefaces 0.50.2)
+brotli-decompressor = "6"
+flate2 = "1"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 core-foundation = "0.10"

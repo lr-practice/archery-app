@@ -8365,27 +8365,66 @@
     if (state.focus === TYPES) renderZones();
   }
 
-  // Jede Datei als eigene Webschrift, damit jeder Schnitt in sich selbst steht
-  function faceFont(face) {
-    const key = face.path + "#" + face.index;
-    let name = tf.fonts.get(key);
-    if (!name) {
-      name = "tf-" + tf.fonts.size;
-      tf.fonts.set(key, name);
-      try {
-        const ff = new FontFace(name, "url(" + JSON.stringify(fileSrc(face.path)) + ")");
-        document.fonts.add(ff);
-        ff.load().catch(() => {});
-      } catch (e) {}
+  // Jede Datei als eigene Webschrift, damit jeder Schnitt in sich selbst steht.
+  // 0.50.2 (Lukas 04.12.: „super laggy“, „immer noch die Melange“): Bytes über
+  // font_data statt Asset-URL (die lud WebKit nicht, also stand überall die
+  // Grundschrift), erst wenn die Probe ins Bild kommt, höchstens vier zugleich.
+  // Bis dahin ist die Probe unsichtbar und blendet dann ein.
+  let tfQueue = [];
+  let tfBusy = 0;
+  const tfWatch = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      tfWatch.unobserve(e.target);
+      const rec = tf.fonts.get(e.target.dataset.tfKey);
+      if (rec && rec.state === "idle") (rec.state = "queued"), tfQueue.push(rec);
     }
-    return '"' + name + '", ' + "var(--sans)";
+    tfPump();
+  }, { rootMargin: "600px 0px" });
+
+  function tfPump() {
+    while (tfBusy < 4 && tfQueue.length) {
+      const rec = tfQueue.shift();
+      tfBusy++;
+      invoke("font_data", { path: rec.face.path })
+        .then((buf) => {
+          const ff = new FontFace(rec.name, buf);
+          return ff.load().then((f) => document.fonts.add(f));
+        })
+        .then(() => (rec.state = "ready"), () => (rec.state = "failed"))
+        .then(() => {
+          tfBusy--;
+          for (const n of rec.nodes) if (n.isConnected) n.classList.remove("tf-pending"), n.classList.toggle("tf-failed", rec.state === "failed");
+          rec.nodes = [];
+          tfPump();
+        });
+    }
+  }
+
+  function faceFont(face, node) {
+    const key = face.path + "#" + face.index;
+    let rec = tf.fonts.get(key);
+    if (!rec) tf.fonts.set(key, (rec = { name: "tf-" + tf.fonts.size, face, state: "idle", nodes: [] }));
+    if (node && rec.state !== "ready") {
+      if (rec.state === "failed") node.classList.add("tf-failed");
+      else {
+        node.classList.add("tf-pending");
+        rec.nodes.push(node);
+        node.dataset.tfKey = key;
+        if (rec.state === "idle") tfWatch.observe(node);
+      }
+    }
+    return '"' + rec.name + '", ' + "var(--sans)";
   }
 
   function tfFamilies() {
     const map = new Map();
+    // Gleiche Familie, auch wenn Schreibweise oder Trenner abweichen („Inter-Display“ = „Inter Display“)
+    const keyOf = (name) => name.toLowerCase().replace(/[\s_-]+/g, " ").trim();
     for (const f of tf.faces) {
-      if (!map.has(f.family)) map.set(f.family, { name: f.family, faces: [], zones: new Set(), foundry: "", class: "", added: 0 });
-      const fam = map.get(f.family);
+      const k = keyOf(f.family);
+      if (!map.has(k)) map.set(k, { name: f.family, faces: [], zones: new Set(), foundry: "", class: "", added: 0 });
+      const fam = map.get(k);
       fam.faces.push(f);
       fam.zones.add(f.zone);
       fam.foundry = fam.foundry || f.foundry;
@@ -8496,7 +8535,7 @@
       left.appendChild(tfMeta(fam));
       r.appendChild(left);
       const s = sample(TF_TEXTS.headline, "tf-sample");
-      s.style.fontFamily = faceFont(fam.regular);
+      s.style.fontFamily = faceFont(fam.regular, s);
       r.appendChild(s);
       r.appendChild(tfState(fam));
       r.addEventListener("click", () => tfOpen(fam));
@@ -8510,7 +8549,7 @@
         c.tabIndex = 0;
         c.appendChild(tfState(fam));
         const aa = sample("Aa", "tf-aa");
-        aa.style.fontFamily = faceFont(fam.regular);
+        aa.style.fontFamily = faceFont(fam.regular, aa);
         c.appendChild(aa);
         c.appendChild(el("div", "tf-name", fam.name));
         c.appendChild(tfMeta(fam));
@@ -8531,7 +8570,7 @@
         head.appendChild(tfState(fam));
         r.appendChild(head);
         const s = sample(TF_TEXTS.headline + ", 0123456789", "tf-spec-text");
-        s.style.fontFamily = faceFont(fam.regular);
+        s.style.fontFamily = faceFont(fam.regular, s);
         r.appendChild(s);
         r.addEventListener("click", () => tfOpen(fam));
         r.addEventListener("keydown", (e) => e.key === "Enter" && tfOpen(fam));
@@ -8571,7 +8610,7 @@
     const reg = fam.regular;
     const hero = el("div", "tf-hero");
     const title = el("div", "tf-hero-name", fam.name);
-    title.style.fontFamily = faceFont(reg);
+    title.style.fontFamily = faceFont(reg, title);
     hero.appendChild(title);
     const meta = el("div", "tf-hero-meta");
     meta.appendChild(tfMeta(fam));
@@ -8615,7 +8654,7 @@
     area.contentEditable = "plaintext-only";
     area.spellcheck = false;
     const paint = () => {
-      area.style.fontFamily = faceFont(face);
+      area.style.fontFamily = faceFont(face, area);
       area.style.fontSize = ts.size + "px";
       area.style.lineHeight = String(ts.lead);
       area.style.textAlign = ts.align;
@@ -8680,7 +8719,7 @@
     for (const f of fam.faces) {
       const r = el("div", "tf-style-row");
       const s = el("div", "tf-style-sample", pref("tfSample", "") || TF_TEXTS.headline);
-      s.style.fontFamily = faceFont(f);
+      s.style.fontFamily = faceFont(f, s);
       r.appendChild(s);
       r.appendChild(el("div", "tf-meta", [f.style, f.weight, f.format.toUpperCase()].filter(Boolean).join(" · ")));
       styles.appendChild(r);
@@ -8694,7 +8733,7 @@
       const r = el("div", "tf-fall-row");
       r.appendChild(mono(px + " px"));
       const s = el("div", "tf-fall-text", TF_TEXTS.pangram);
-      s.style.fontFamily = faceFont(reg);
+      s.style.fontFamily = faceFont(reg, s);
       s.style.fontSize = px + "px";
       r.appendChild(s);
       fall.appendChild(r);
@@ -8705,7 +8744,7 @@
     const glyphs = el("section", "tf-block");
     glyphs.appendChild(el("h2", "p-section-head", t("tfGlyphs")));
     const g = el("div", "tf-glyphs");
-    g.style.fontFamily = faceFont(reg);
+    g.style.fontFamily = faceFont(reg, g);
     for (const ch of TF_GLYPHS) g.appendChild(el("span", "tf-glyph", ch));
     glyphs.appendChild(g);
     wrap.appendChild(glyphs);
@@ -8716,7 +8755,7 @@
     const cols = el("div", "tf-textcols");
     for (const px of [24, 15]) {
       const p = el("p", "tf-para", TF_TEXTS.paragraph + " " + TF_TEXTS.paragraph);
-      p.style.fontFamily = faceFont(reg);
+      p.style.fontFamily = faceFont(reg, p);
       p.style.fontSize = px + "px";
       cols.appendChild(p);
     }

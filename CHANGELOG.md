@@ -1,5 +1,14 @@
 # Changelog
 
+## App 0.50.2
+
+- Typefaces lädt viel schneller und ruhiger: Schriften laden erst, wenn sie ins
+  Bild kommen, und blenden ein, statt erst in der Grundschrift zu erscheinen.
+- Die Proben zeigen jetzt wirklich die jeweilige Schrift. Vorher stand oft
+  überall die Grundschrift der App da.
+- Familien werden richtig zusammengeführt: WOFF/WOFF2 mit echten Namen,
+  Schnitte wie „Inter Medium“ oder „Inter-BoldItalic“ gehören zu „Inter“.
+
 ## App 0.50.1
 
 - Stage: viel flüssiger. Die Fläche wird jetzt gezeichnet statt aus tausenden

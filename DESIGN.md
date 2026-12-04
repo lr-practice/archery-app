@@ -1242,6 +1242,20 @@ Die Einstellungen bleiben Seitenblatt (ein Vollbild-Versuch in 0.42.2 ist in
   Dateien.
 - **Ausnahme Farbe:** Die Farbfelder im Tester (Papier, Rot, Blau) sind
   Inhalt zum Testen der Schrift, keine Oberfläche. Sonst gelten die Tokens.
+- **Laden (0.50.2, Lukas 04.12.: „super laggy“, „immer noch die
+  Melange“):** Jede Probe lädt ihre Schrift erst, wenn sie bis 600 px ans
+  Fenster kommt, höchstens vier zugleich, als Bytes über `font_data` (über das
+  Asset-Protokoll lud WebKit keine Schriften, dann stand die Grundschrift da).
+  Bis dahin ist die Probe unsichtbar und blendet in 0.25 s ein; lädt eine
+  Schrift nicht, steht die Probe auf 35 % in der Grundschrift. Bei
+  `prefers-reduced-motion` ohne Einblenden.
+- **Familien (0.50.2):** WOFF und WOFF2 liefern jetzt ihre echten Namen
+  (vorher Dateiname, jede Datei eine eigene Familie). Fehlt der typografische
+  Familienname (Name-ID 16) und steht der Schnitt im Familiennamen („Inter
+  Medium“), gehört er zur Familie „Inter“. Ohne lesbare Namen gilt der
+  Dateiname ohne Schnitt-Wörter („Inter-BoldItalic“ → Inter, Bold Italic).
+  Gleiche Namen mit anderer Schreibweise oder Trennern sind eine Familie.
+  Eigene Familien wie „Inter Display“ bleiben getrennt.
 
 ### 4.30 Stage als Reiter (App 0.50.0, Lukas 03.12., `.p-stage-page`, `renderStage`, `stageSection`)
 
