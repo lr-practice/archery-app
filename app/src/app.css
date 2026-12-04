@@ -8290,7 +8290,11 @@ html.mac.light[data-winalpha][data-glassmat="light"] body {
   .tf-row .tf-sample { grid-column: 1 / -1; grid-row: 2; }
   .tf-textcols { grid-template-columns: 1fr; }
 }
-@media (prefers-reduced-motion: reduce) { .tf-tester { transition: none; } }
+/* 0.50.2: Probe erst zeigen, wenn ihre Schrift geladen ist; ging das nicht, blass in der Grundschrift */
+[data-tf-key] { transition: opacity 0.25s ease; }
+.tf-pending { opacity: 0; }
+.tf-failed { opacity: 0.35; }
+@media (prefers-reduced-motion: reduce) { .tf-tester, [data-tf-key] { transition: none; } }
 
 /* Stage als Reiter (0.50.0): alle Objekte als Landschaft, DESIGN.md 4.30 */
 .p-stage-page {
