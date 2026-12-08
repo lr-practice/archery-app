@@ -1,6 +1,6 @@
 # Changelog
 
-## Unveröffentlicht
+## App 0.51.0
 
 - Lizenz für Archery 1.x vorbereitet: Die App holt pro Mac eine signierte
   Lizenz und prüft sie selbst. Pflicht erst ab dem Kauf-Launch am 19.01.2027,
