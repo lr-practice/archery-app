@@ -68,8 +68,10 @@ Deno.serve(async (req) => {
   const { error: f3 } = await admin.from("lizenz_macs").upsert({ user_id: user.id, mac_id: mac, name, zuletzt: new Date(jetzt).toISOString() });
   if (f3) return dbFehler(f3);
 
+  // Entwicklermodus (08.12., Lukas): nur Konten mit app_metadata.developer, setzt nur der Server
+  const dev = user.app_metadata?.developer === true ? { dev: true } : {};
   const token = await signiere(
-    { v: 1, sub: user.id, email: user.email, mac, art: e.art, iat: Math.floor(jetzt / 1000), exp: Math.floor(e.exp / 1000) },
+    { v: 1, sub: user.id, email: user.email, mac, art: e.art, iat: Math.floor(jetzt / 1000), exp: Math.floor(e.exp / 1000), ...dev },
     await schluessel,
   );
   return antwort(200, { token, art: e.art, exp: Math.floor(e.exp / 1000) });

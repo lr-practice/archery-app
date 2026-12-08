@@ -1,5 +1,14 @@
 # Changelog
 
+## App 0.51.1
+
+- Hauptversion und Vorab sind getrennt: Den Vorab-Kanal, die Versionswahl und
+  alle Testblöcke gibt es nur noch im Entwicklermodus. Er hängt am Konto
+  (Freigabe im Konto, geprüft über die signierte Lizenz) und lässt sich nicht
+  mehr per ⌥-Klick aufdecken.
+- Ohne Entwicklermodus gilt immer die Hauptversion, verstellte Test-
+  Einstellungen fallen auf den Stand ab Werk zurück.
+
 ## App 0.51.0
 
 - Lizenz für Archery 1.x vorbereitet: Die App holt pro Mac eine signierte

@@ -871,7 +871,16 @@ Alle Angaben sind Klassen in `app.css`. Die Extension hat ihre eigenen Namen
   normale Blockzeilen (Version, Datum gedimmt, rechts „Installieren“ oder
   gedimmt „installiert“). Vor dem Installieren ein `dialog confirm`, bei
   älteren Versionen mit Hinweis, dass Späteres dort fehlt.
-- **Sichtbar:** nur mit Vorab-Kanal oder nach ⌥-Klick auf die Versionsnummer.
+- **Sichtbar:** nur im Entwicklermodus (0.51.1, Lukas 08.12.: „Hauptversion
+  komplett trennen von der Pre-Release“, „an dein Konto gebunden“). Er kommt
+  aus dem signierten Lizenz-Token (`dev`, nur Konten mit
+  `app_metadata.developer`) und wird in Rust geprüft (`developer_sync`). Erste
+  Zeile des Blocks: „Entwicklermodus · An“ mit Satz. Der ⌥-Klick auf die
+  Versionsnummer ist raus. Ohne Entwicklermodus gilt immer Beta, auch wenn
+  vorher Vorab gewählt war.
+- **Entwicklermodus zeigt außerdem:** den Block Test (App-Glas, Glas im
+  hellen Modus) und die Varianten der Drop-Rückmeldung unter Ziehen &
+  Ablegen. Ohne ihn fallen diese auf den Stand ab Werk zurück (`now`, `mini`).
 - **Kürzel:** ⌘I öffnet Information.
 
 ### 4.25 Stage (App 0.39.1 als Wolke, neu 0.41.0, als Atlas 0.42.0, Collection 0.42.1, Stage seit 0.43.4, `cloud.css`, `cloud.js`)
@@ -1080,8 +1089,9 @@ Alle Angaben sind Klassen in `app.css`. Die Extension hat ihre eigenen Namen
   Standardzone, Screenshots, Zonen, Struktur, Dateinamen (verknüpfte Ordner
   nur, solange es welche gibt). Darstellung = Ansicht, Aussehen (Thema,
   Ecken, Bildtext, Auswahl), Glas, Ziehen & Ablegen (Active Zones beim
-  Ziehen, Drop-Feedback), Zonen beim Ziehen (Zonenglas), bis zur Wahl Test
-  (App-Glas, Glas im hellen Modus). Start (Öffnung) und
+  Ziehen, Drop-Feedback nur im Entwicklermodus), Zonen beim Ziehen
+  (Zonenglas), bis zur Wahl Test (App-Glas, Glas im hellen Modus, nur im
+  Entwicklermodus, 4.22a). Start (Öffnung) und
   Startton sind entfallen; die Öffnung läuft wie gewählt, ein Startton
   spielt nicht mehr. Mac & Browser = Extension, Tray und Zonenleiste, Vorschau-Formate.
   App = Version und Updates (4.22a), Sprache, Feedback, Tasten.
