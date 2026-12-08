@@ -185,24 +185,14 @@ Ebenen vor: Navigation, Active-Zones-Leiste, Menüs und Ladeplatzhalter.
 | Am ganzen Mac (0.40.24) | `NSVisualEffectView` hinter jeder Karte, Material HUD (13) | Material Seitenleiste (7) |
 | Deckkraft | `--zone-alpha`, eigener Regler „Zonen beim Ziehen“ (30–100 % in 5er-Schritten, `archiver.zoneGlass`, Standard 0.97). App, Zonenleiste und Extension (über `zones.json` „alpha“) | dito |
 
-**Fensterglas hell (0.48.1, Test, Lukas 26.11.):** Über weißen Programmen
-wirkt das helle Fenster grau (Material Seitenleiste, Schleier `#fafafa`).
-Einstellungen › Darstellung › Test „Glas im hellen Modus“, `archiver.glassLight`
-(i18n.js, gilt für App, Tray und Observer): `now` wie bisher, `white`
-Schleier `#ffffff` (`html.light[data-glasslight]`), `popover` Material Popover
-statt Seitenleiste (lib.rs `set_appearance`, Parameter `glass`), `both`
-beides. Nach Lukas' Wahl bleibt eine, der Test entfällt.
-
-**App-Glas (0.48.1, Test, Lukas 26.11.):** Der Schleier deckt 72 / 78 %,
-deshalb kommt kaum Farbe von hinten durch und das Glas wirkt flach.
-Einstellungen › Darstellung › Test „App-Glas“, `archiver.glassMat`
-(`html[data-glassmat]`, Regler Glas auf Standard): `now` wie bisher; `thin`
-Schleier 0.48 (hell 0.52); `material` Material Under Window statt HUD bzw.
-Seitenleiste, nur Hauptfenster (lib.rs `set_appearance`, Parameter `mat`),
-Schleier 0.56 (hell 0.62); `light` Schleier im Verlauf 172°, oben × 0.64,
-Mitte × 1, unten × 1.14, dazu Lichtkante oben 1 px (weiß 0.14, hell 0.7) und
-weicher Lichtfleck links oben. Gilt vor „Glas im hellen Modus“. Echtes
-Liquid Glass (macOS 26) ist offen. Nach Lukas' Wahl bleibt eine.
+**App-Glas (fest seit 0.52.0, Lukas 08.12.; Test seit 0.48.1):** Hauptfenster
+mit Material Under Window statt HUD bzw. Seitenleiste (lib.rs
+`set_appearance`, Parameter `mat` = `material`, nur Fenster `main`),
+Schleier 0.56 (hell 0.62, `html.mac[data-glassmat="material"]`). Ein
+gesetzter Glas-Regler geht vor. Im hellen Modus bleibt das Seitenleisten-
+Material mit Schleier `#fafafa` („Heute“). Die Varianten Dünn, Licht, Weiß,
+Popover und Beides sind entfernt, ebenso der Block Test. Echtes Liquid Glass
+(macOS 26) ist offen.
 
 ### 2.5 Bewegung
 
@@ -259,8 +249,9 @@ Alle Angaben sind Klassen in `app.css`. Die Extension hat ihre eigenen Namen
   - `--ring-lg` für Karten mit Abstand (3 px)
   - `--ring-in` für bündige Karten
   - `--ring-0` für Objekte und Zeilen
-- **Varianten:** „Ruhig“ (Standard) steht still. „Umlaufend“ dreht sich
-  langsam im Uhrzeigersinn.
+- **Bewegung:** Fest „Umlaufend“ (seit 0.52.0, Lukas 08.12.; vorher wählbar,
+  ab Werk „Ruhig“): Der Ring dreht sich langsam im Uhrzeigersinn (1.6 s je
+  Runde, 2.5). Bei `prefers-reduced-motion` steht er still.
 - **Nicht:** Keine `outline`, keine Akzentfarbe und kein zweiter Rahmen.
 
 ### 4.2 Navigation (`.p-nav`)
@@ -532,12 +523,12 @@ Alle Angaben sind Klassen in `app.css`. Die Extension hat ihre eigenen Namen
   (`quoteTone`, `.text-sheet.lb-cap-card`): Kennung BILDTEXT · Zone—Nummer,
   Text in Geist 500 nach Länge 7 / 5 / 3,6 `cqmin` (mind. 15 px), Fuß Quelle ·
   Datum. Zwei Formen, Einstellungen › Darstellung „Bildtext in der Lightbox“:
-  - **Rückseite** (Standard): Die Karte hat genau das Maß des Bildes. Ein
+  - **Rückseite:** Die Karte hat genau das Maß des Bildes. Ein
     Eselsohr 22 px in der Kartenfarbe unten rechts zeigt sie an (Hover 30 px).
     `T`, Knopf „Text“ oder das Eselsohr wenden um die senkrechte Mitte,
     2 × 0.18 s (`ease-in` auf die Kante, `ease-out` zurück). Blättern zeigt
     wieder die Vorderseite.
-  - **Doppelseite:** Karte 3:4 (mind. 260 px) 24 px links neben dem Bild,
+  - **Doppelseite** (ab Werk seit 0.52.0, Lukas 08.12.; vorher Rückseite): Karte 3:4 (mind. 260 px) 24 px links neben dem Bild,
     gleich hoch, beide zusammen mittig. Vergrößert ist die Karte aus.
   Video, PDF und Audio: Karte 300 × 400 px unten links. Der Text ist auf der
   Karte editierbar (Esc oder ⌘↩ beendet, Sichern beim Verlassen), ebenso der
@@ -682,16 +673,14 @@ Alle Angaben sind Klassen in `app.css`. Die Extension hat ihre eigenen Namen
   gesichert: …“ in `--danger` (`.failed`, kein Glühen) 2.5 s lang, dann
   blendet die Leiste aus. Die Leiste bleibt so lange stehen (`dropbar_hold`).
 - **Ablegen (0.40.22, statt Glühen; seit 0.40.23 auch in der Leiste der App,
-  4.3, gemeinsam in `dropfx.js` und `dropfx.css`):** Ab Werk „Miniatur“: Das erste Bild
+  4.3, gemeinsam in `dropfx.js` und `dropfx.css`):** Fest „Miniatur“ (seit 0.52.0): Das erste Bild
   fliegt vom Zeiger in die obere rechte Ecke der Karte (36 px, 0.28 s
   `--sheet-ease`) und bleibt dort, bis die Leiste geht; bei mehreren Dateien
   steht „+N“ in Mono davor. Das Bild kommt direkt aus der abgelegten Datei
   (`dropbar_preview` gibt nur diese Bilddatei frei), noch bevor gesichert ist;
   „Gesichert“ steht weiter erst danach. Ohne Bild (Video, PDF) bleibt nur der
-  Hinweis. Danach steht die Leiste 0.7 s und blendet in 0.28 s aus (2.5). Darstellung › Drop-Feedback (4.24b)
-  bietet Varianten: Haken vor „Gesichert“, Ring schließt sich, Zähler (Nummer
-  rollt auf „+N“), Dateiname (Name rollt zum Dateinamen, mindestens 0.6 s, und
-  zurück), Nachbild (graues Bild × 0.22 verblasst in 1.6 s), Glühen (bisher).
+  Hinweis. Danach steht die Leiste 0.7 s und blendet in 0.28 s aus (2.5). Die
+  Varianten bis 0.51.1 stehen in 4.24b.
   In der App (4.3) steht dabei „Abgelegt“, weil das Verschieben dort nicht
   abgewartet wird. Die Position aus `onDragDropEvent` ist auf macOS schon in
   Punkten; nie durch `devicePixelRatio` teilen (0.26 bis 0.40.22 taten es, der
@@ -878,9 +867,11 @@ Alle Angaben sind Klassen in `app.css`. Die Extension hat ihre eigenen Namen
   Zeile des Blocks: „Entwicklermodus · An“ mit Satz. Der ⌥-Klick auf die
   Versionsnummer ist raus. Ohne Entwicklermodus gilt immer Beta, auch wenn
   vorher Vorab gewählt war.
-- **Entwicklermodus zeigt außerdem:** den Block Test (App-Glas, Glas im
-  hellen Modus) und die Varianten der Drop-Rückmeldung unter Ziehen &
-  Ablegen. Ohne ihn fallen diese auf den Stand ab Werk zurück (`now`, `mini`).
+- **Entwicklermodus zeigt außerdem (0.52.0, Lukas 08.12.):** die Reiter
+  Stage (4.30) und Typefaces (4.29). Ohne ihn fehlen beide, der Ordner
+  „Typefaces“ ist dann eine normale Zone. Der Block Test und die Varianten
+  der Drop-Rückmeldung sind seit 0.52.0 entfernt, die Wahl steht fest (2.4,
+  4.1, 4.24b).
 - **Kürzel:** ⌘I öffnet Information.
 
 ### 4.25 Stage (App 0.39.1 als Wolke, neu 0.41.0, als Atlas 0.42.0, Collection 0.42.1, Stage seit 0.43.4, `cloud.css`, `cloud.js`)
@@ -1071,14 +1062,11 @@ Alle Angaben sind Klassen in `app.css`. Die Extension hat ihre eigenen Namen
 - **Video-Vorschau:** fest Skim (Zeiger waagerecht = Zeit im Clip, ohne Ton,
   ohne Verzögerung). Daumenkino, Abspielen und Aus sind entfernt. Skim läuft
   auch bei `prefers-reduced-motion`, weil es der Hand folgt.
-- **Drop-Feedback (Einstellungen › Darstellung › Ziehen & Ablegen):** Rückmeldung der
-  Active-Zone-Karte in der App und am ganzen Mac (4.13): Miniatur (Standard),
-  Haken, Ring, Zähler, Dateiname, Nachbild, Glühen, in zwei Reihen (4 + 3),
-  darunter ein Satz zur gewählten Variante. Gespeichert nur lokal
-  (`archiver.lab`, Schlüssel `drop`), `dropfx.js` liest es selbst. Die Stehzeit
-  danach ist fest (0.7 s, 2.5). Klassen der Karte heißen `fx-is-<variante>`,
-  nie `fx-<variante>` (sonst greifen die Regeln der Bauteile wie `.fx-ring`
-  auf die Karte).
+- **Drop-Feedback:** Seit 0.52.0 fest „Miniatur“ (Lukas 08.12., 4.13), die
+  Wahl unter Ziehen & Ablegen ist entfernt. Bis 0.51.1 gab es dazu Haken,
+  Ring, Zähler, Dateiname, Nachbild und Glühen (`archiver.lab`, Schlüssel
+  `drop`); Code und CSS dafür sind raus. Die Karte trägt `fx-is-mini`, nie
+  `fx-mini`. Die Stehzeit danach ist fest (0.7 s, 2.5).
 
 ### 4.25a Einstellungen (App 0.40.8, `.p-settings-nav`)
 - **Aufbau:** Seitenkopf, darunter die Konto-Liste (4.26), darunter vier
@@ -1087,11 +1075,10 @@ Alle Angaben sind Klassen in `app.css`. Die Extension hat ihre eigenen Namen
   Darunter, als eigene Fläche abgesetzt (0.43.2): Studio (4.25b).
 - **Bereiche (neu sortiert 0.48.1, Lukas 26.11.):** Bibliothek = Plätze,
   Standardzone, Screenshots, Zonen, Struktur, Dateinamen (verknüpfte Ordner
-  nur, solange es welche gibt). Darstellung = Ansicht, Aussehen (Thema,
-  Ecken, Bildtext, Auswahl), Glas, Ziehen & Ablegen (Active Zones beim
-  Ziehen, Drop-Feedback nur im Entwicklermodus), Zonen beim Ziehen
-  (Zonenglas), bis zur Wahl Test (App-Glas, Glas im hellen Modus, nur im
-  Entwicklermodus, 4.22a). Start (Öffnung) und
+  nur, solange es welche gibt). Darstellung = Ansicht, Aussehen (Thema, ab
+  Werk Dunkel seit 0.52.0; Ecken; Bildtext), Glas, Ziehen & Ablegen (Active
+  Zones beim Ziehen), Zonen beim Ziehen (Zonenglas). Auswahl-Outline,
+  Drop-Feedback und Test sind seit 0.52.0 fest (Lukas 08.12.). Start (Öffnung) und
   Startton sind entfallen; die Öffnung läuft wie gewählt, ein Startton
   spielt nicht mehr. Mac & Browser = Extension, Tray und Zonenleiste, Vorschau-Formate.
   App = Version und Updates (4.22a), Sprache, Feedback, Tasten.
@@ -1233,7 +1220,7 @@ Die Einstellungen bleiben Seitenblatt (ein Vollbild-Versuch in 0.42.2 ist in
 ### 4.29 Typefaces (App 0.49.0, Lukas 01.12., `.tf-*`, `fonts.rs`)
 
 - **Ort:** Eigener Reiter „Typefaces“ in der Navigation nach „Alle Objekte“
-  (und Screenshots), immer da. In einer Familie folgt „› Name“. Schriften
+  (und Screenshots), seit 0.52.0 nur im Entwicklermodus (4.22a). In einer Familie folgt „› Name“. Schriften
   sind keine Objekte: Sie kommen aus allen Zonen (otf, ttf, ttc, otc, woff,
   woff2), stehen aber nicht in Übersicht, Alle Objekte oder Suche.
 - **Ablegen (0.49.1):** Auf Typefaces gezogene Schriften und Ordner landen im
@@ -1284,8 +1271,9 @@ Die Einstellungen bleiben Seitenblatt (ein Vollbild-Versuch in 0.42.2 ist in
   dann „eine generelle Canvas … bzw. das Stage-Feature prominenter platzieren“).
   Erst als vierte Ansicht in Alle Objekte gebaut, noch vor dem ersten Build
   zum eigenen Reiter gemacht.
-- **Ort:** Reiter „Stage“ in der Navigation direkt nach „Alle Objekte“, immer
-  da (außer in einer Zone und in Zuletzt gelöscht). Die Fläche füllt das Fenster
+- **Ort:** Reiter „Stage“ in der Navigation direkt nach „Alle Objekte“, seit
+  0.52.0 nur im Entwicklermodus (4.22a), außer in einer Zone und in Zuletzt
+  gelöscht. Die Stage aus der Lightbox (4.25) bleibt für alle. Die Fläche füllt das Fenster
   unter der Navigation, ohne Seitenkopf. Mit Suche gilt die Trefferliste,
   Filter wirken mit.
 - **Leiste:** unten mittig, 20 px über der Kante, Glas wie das Menü

@@ -1,5 +1,16 @@
 # Changelog
 
+## App 0.52.0
+
+- Stage und Typefaces gibt es als Reiter nur noch im Entwicklermodus. In der
+  Hauptversion fehlen beide, ein Ordner „Typefaces“ erscheint dort als normale
+  Zone. Die Stage aus der Lightbox bleibt.
+- Neue Standards: Dunkel und Bildtext als Doppelseite neben dem Bild. Wer schon
+  etwas gewählt hat, behält es.
+- Fest eingebaut, die Wahl ist raus aus den Einstellungen: umlaufende
+  Auswahl-Outline, Miniatur als Rückmeldung beim Ablegen, App-Glas „Material“
+  und im hellen Modus das Glas wie bisher. Der Block Test entfällt.
+
 ## App 0.51.1
 
 - Hauptversion und Vorab sind getrennt: Den Vorab-Kanal, die Versionswahl und
