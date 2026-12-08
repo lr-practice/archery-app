@@ -52,11 +52,11 @@ jobs:
       APPLE_SIGN: ${{ secrets.APPLE_CERTIFICATE != '' }}
       APPLE_NOTARIZE: ${{ secrets.APPLE_CERTIFICATE != '' && secrets.APPLE_ID != '' && secrets.APPLE_PASSWORD != '' && secrets.APPLE_TEAM_ID != '' }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Melange (kimera) ist lizenziert und liegt nur im privaten Repo.
       - name: Melange holen
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: lr-practice/archery-website
           ref: archiv/claude/project-thread-85f33d
@@ -77,7 +77,7 @@ jobs:
       # der Webseite, liegt nur im privaten Website-Repo. Ohne sie zeigt die App den
       # Schriftzug als Text (DESIGN.md 2.2a).
       - name: Wortmarke holen
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: lr-practice/archery-website
           ref: main
@@ -334,7 +334,7 @@ jobs:
       REPO: lr-practice/archery-releases
       VERSION: ${{ inputs.version }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Vorabversion holen
         run: |
