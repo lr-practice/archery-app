@@ -1166,6 +1166,14 @@ Alle Angaben sind Klassen in `app.css`. Die Extension hat ihre eigenen Namen
     Rundung aus Einstellungen › Darstellung (bei „Weich“ wie die Webseite).
   Den alten Freischalt-Code gibt es seit 0.43.0 nicht mehr, auch nicht als
   Übergang: frei ist nur, wer ein Konto hat. Abmelden vergisst das Konto.
+- **Lizenz (ab Kauf-Launch 19.01.2027, Sicherheitscheck 08.12.):** Zwei
+  weitere Schritte der Sperre, nur aus vorhandenen `.onb-*`-Bausteinen, keine
+  neue Regel. „Testzeit vorbei“: Satz, ein Primärknopf „Lizenz kaufen ↗“
+  (öffnet den Stripe-Zahlungslink), Meldung, Fußzeile „(Erneut prüfen)
+  (Abmelden)“ links, E-Mail rechts. „Zwei Macs in Gebrauch“: Satz, Mono-Zeile
+  „(Macs mit dieser Lizenz) 2“, Liste `.onb-list` mit Name, zuletzt gesehen und
+  „(Entfernen)“, Fußzeile „(Abmelden)“. Nicht „Abmelden“ für den Mac, damit es
+  nicht mit dem Konto verwechselt wird.
 - **Konto (Einstellungen):** Oben über der Liste der Bereiche: „(Konto)“ und
   eine Liste als Knopf mit Status und Danach (Abonnent: Läuft bis). Öffnet
   Einstellungen › Konto. Dort ist der Kopf ein Satz zum Zustand (seit 0.43.2

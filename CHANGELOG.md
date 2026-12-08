@@ -1,5 +1,12 @@
 # Changelog
 
+## Unveröffentlicht
+
+- Lizenz für Archery 1.x vorbereitet: Die App holt pro Mac eine signierte
+  Lizenz und prüft sie selbst. Pflicht erst ab dem Kauf-Launch am 19.01.2027,
+  vorher merkt niemand etwas. Beta-Konten laufen bis 31.01., neue Konten
+  testen 14 Tage, ohne Netz gilt eine Lizenz 30 Tage, zwei Macs pro Lizenz.
+
 ## App 0.50.2
 
 - Typefaces lädt viel schneller und ruhiger: Schriften laden erst, wenn sie ins

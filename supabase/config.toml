@@ -1,0 +1,6 @@
+# Nur für die Funktionen dieses Ordners (supabase functions deploy).
+[functions.lizenz]
+verify_jwt = true
+
+[functions.stripe-webhook]
+verify_jwt = false

@@ -11,6 +11,7 @@ pub mod bridge;
 pub mod fonts;
 pub mod http_bridge;
 pub mod library;
+pub mod lizenz;
 pub mod log;
 pub mod naming;
 pub mod pdf;
@@ -1374,6 +1375,20 @@ async fn reveal(app: AppHandle, path: String) -> Result<(), String> {
     app.opener().reveal_item_in_dir(path).map_err(|e| e.to_string())
 }
 
+/// Kennung und Name dieses Macs für die Lizenz, dazu der Tag, ab dem sie Pflicht ist.
+#[tauri::command]
+async fn lizenz_info() -> serde_json::Value {
+    let (mac, name) = tauri::async_runtime::spawn_blocking(|| (lizenz::mac_id(), lizenz::mac_name())).await.unwrap_or_default();
+    serde_json::json!({ "mac": mac, "name": name, "start": lizenz::START })
+}
+
+/// Token aus der Supabase-Funktion `lizenz` prüfen (Signatur, dieser Mac, nicht abgelaufen).
+#[tauri::command]
+async fn lizenz_pruefen(token: String) -> Result<lizenz::Lizenz, String> {
+    let jetzt = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    lizenz::pruefe(&token, lizenz::OEFFENTLICH, &lizenz::mac_id(), jetzt)
+}
+
 #[tauri::command]
 async fn open_url(app: AppHandle, url: String) -> Result<(), String> {
     if !(url.starts_with("https://") || url.starts_with("http://") || url.starts_with("mailto:")) {
@@ -1861,6 +1876,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             start_info,
+            lizenz_info,
+            lizenz_pruefen,
             typefaces,
             font_data,
             set_font_active,
