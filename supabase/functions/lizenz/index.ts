@@ -9,6 +9,7 @@ import { entscheide, ladeSchluessel, signiere } from "./logik.ts";
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const admin = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const schluessel = ladeSchluessel(Deno.env.get("LIZENZ_SCHLUESSEL") ?? "");
+schluessel.catch(() => console.error("LIZENZ_SCHLUESSEL fehlt oder ist ungültig"));
 
 const antwort = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
