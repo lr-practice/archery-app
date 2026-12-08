@@ -22,6 +22,12 @@ const CORS = {
 const antwort = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
+// Kann die Datenbank nicht gelesen oder beschrieben werden, gibt es kein Token (sonst fiele die Mac-Grenze weg).
+const dbFehler = (e: unknown) => {
+  console.error("Datenbank", e);
+  return antwort(500, { fehler: "datenbank" });
+};
+
 const macOk = (m: unknown): m is string => typeof m === "string" && /^[a-f0-9]{16,128}$/.test(m);
 
 Deno.serve(async (req) => {
@@ -40,13 +46,15 @@ Deno.serve(async (req) => {
 
   if (body?.abmelden !== undefined) {
     if (!macOk(body.abmelden)) return antwort(400, { fehler: "mac" });
-    await admin.from("lizenz_macs").delete().eq("user_id", user.id).eq("mac_id", body.abmelden);
+    const { error } = await admin.from("lizenz_macs").delete().eq("user_id", user.id).eq("mac_id", body.abmelden);
+    if (error) return dbFehler(error);
   }
 
-  const [{ data: lizenz }, { data: macs }] = await Promise.all([
+  const [{ data: lizenz, error: f1 }, { data: macs, error: f2 }] = await Promise.all([
     admin.from("lizenzen").select("art").eq("user_id", user.id).maybeSingle(),
     admin.from("lizenz_macs").select("mac_id, name, zuletzt").eq("user_id", user.id),
   ]);
+  if (f1 || f2) return dbFehler(f1 ?? f2);
   const liste = macs ?? [];
   const bekannt = liste.some((m) => m.mac_id === mac);
   const jetzt = Date.now();
@@ -57,7 +65,8 @@ Deno.serve(async (req) => {
   }
   if (!e.ok) return antwort(402, { fehler: e.fehler, testBis: e.testBis });
 
-  await admin.from("lizenz_macs").upsert({ user_id: user.id, mac_id: mac, name, zuletzt: new Date(jetzt).toISOString() });
+  const { error: f3 } = await admin.from("lizenz_macs").upsert({ user_id: user.id, mac_id: mac, name, zuletzt: new Date(jetzt).toISOString() });
+  if (f3) return dbFehler(f3);
 
   const token = await signiere(
     { v: 1, sub: user.id, email: user.email, mac, art: e.art, iat: Math.floor(jetzt / 1000), exp: Math.floor(e.exp / 1000) },
