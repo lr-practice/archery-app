@@ -1,0 +1,8 @@
+# Meldet neue Versionen der GitHub-Actions einmal im Monat als PR (Sicherheitscheck 08.12.).
+# Sicherheitslücken in Rust- und npm-Abhängigkeiten meldet GitHub zusätzlich sofort.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
