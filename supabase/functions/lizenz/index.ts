@@ -11,12 +11,21 @@ const admin = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { a
 const schluessel = ladeSchluessel(Deno.env.get("LIZENZ_SCHLUESSEL") ?? "");
 schluessel.catch(() => console.error("LIZENZ_SCHLUESSEL fehlt oder ist ungültig"));
 
+// Die App ruft aus ihrem Fenster (tauri://localhost) auf, der Browser fragt vorher per OPTIONS.
+// Zugriff regelt das Bearer-Token, keine Cookies, daher ist * hier unbedenklich.
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+};
+
 const antwort = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
 const macOk = (m: unknown): m is string => typeof m === "string" && /^[a-f0-9]{16,128}$/.test(m);
 
 Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (req.method !== "POST") return antwort(405, { fehler: "methode" });
 
   const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
