@@ -186,8 +186,13 @@
       saveSession(await auth("token?grant_type=refresh_token", { refresh_token: a.refresh }), a);
     } catch (e) {
       if (e.status >= 400 && e.status < 500) signOut();
+      else {
+        await pruefeLizenz().catch(() => {});
+        applyLock();
+      }
       return;
     }
+    await lizenzAbgleich();
     applyLock();
     renderZones();
     if (state.page === "settings") renderPage(true);
@@ -214,6 +219,9 @@
   function signOut() {
     setPref("unlock", null);
     setPref("account", null);
+    setPref("lizenz", null);
+    lizenz.gueltig = null;
+    lizenz.fehler = null;
     accessToken = null;
     lockState.email = "";
     lockState.mode = "in";
@@ -232,6 +240,7 @@
     const data = await auth("verify", { type: "email", email, token });
     setPref("unlock", null); // Übergang: mit Konto braucht es den alten Code nicht mehr
     saveSession(data, { email, at: Date.now() });
+    await lizenzAbgleich();
   }
 
   // Beta-Bedingungen (Legal 03.11.): Version und Zeitpunkt der Annahme stehen im
@@ -250,16 +259,81 @@
     setPref("account", { ...account(), terms: TERMS_VERSION });
   }
 
+  // ---- Lizenz (Sicherheitscheck 08.12., Befund B) ----
+  // Die Supabase-Funktion „lizenz“ stellt pro Mac ein signiertes Token aus, geprüft
+  // wird es im Rust-Teil (lizenz.rs). Pflicht erst ab dem Kauf-Launch (start), davor
+  // holt die App das Token nur still. Ohne Netz gilt das letzte Token bis zu seinem Ablauf.
+  // Stripe-Zahlungslink, die App hängt Konto-ID und E-Mail an. Leer = Preisseite.
+  const KAUF_URL = "";
+  const lizenz = { info: null, gueltig: null, fehler: null, macs: [] };
+
+  async function lizenzInfo() {
+    if (!lizenz.info) lizenz.info = await invoke("lizenz_info");
+    return lizenz.info;
+  }
+
+  const lizenzPflicht = () => !!lizenz.info && Date.now() >= lizenz.info.start * 1000;
+
+  // Beim Server ein Token für diesen Mac holen; abmelden = Kennung eines eigenen Macs
+  async function holeLizenz(abmelden) {
+    if (!accessToken) return;
+    const info = await lizenzInfo();
+    const res = await fetch(SUPABASE + "/functions/v1/lizenz", {
+      method: "POST",
+      headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
+      body: JSON.stringify({ mac: info.mac, name: info.name, ...(abmelden ? { abmelden } : {}) }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.token) {
+      setPref("lizenz", data.token);
+      lizenz.fehler = null;
+    } else if (res.status === 402 || res.status === 409) {
+      // Kein Kauf und Testzeit vorbei, oder schon zwei Macs: das alte Token gilt nicht mehr
+      setPref("lizenz", null);
+      lizenz.fehler = data.fehler || "keine_lizenz";
+      lizenz.macs = data.macs || [];
+    }
+  }
+
+  async function pruefeLizenz() {
+    await lizenzInfo();
+    const token = pref("lizenz", null);
+    lizenz.gueltig = token ? await invoke("lizenz_pruefen", { token }).catch(() => null) : null;
+  }
+
+  async function lizenzAbgleich() {
+    try {
+      await holeLizenz();
+    } catch (e) {
+      // ohne Netz: das gespeicherte Token zählt
+    }
+    await pruefeLizenz().catch(() => {});
+  }
+
+  const lizenzFehlt = () => isUnlocked() && lizenzPflicht() && !lizenz.gueltig;
+
+  function kaufen() {
+    const a = account();
+    const url = KAUF_URL
+      ? KAUF_URL + "?client_reference_id=" + encodeURIComponent(a.id || "") + "&prefilled_email=" + encodeURIComponent(a.email)
+      : SITE + "pricing/";
+    invoke("open_url", { url }).catch(() => {});
+  }
+
   function applyLock() {
     const shared = isUnlocked() && sharedBlocked();
     const terms = !shared && needsTerms();
-    const locked = !isUnlocked() || shared || terms;
+    const licence = !shared && !terms && lizenzFehlt();
+    const locked = !isUnlocked() || shared || terms || licence;
     document.body.classList.toggle("locked", locked);
     $("lock").hidden = !locked;
     if (shared) renderLockForm("shared");
     else if (terms) {
       if (lockState.step !== "terms") renderLockForm("terms");
-    } else if (locked && (!$("lockList").firstChild || lockState.step === "shared" || lockState.step === "terms")) renderLockForm("mail");
+    } else if (licence) {
+      const step = lizenz.fehler === "zu_viele_macs" ? "macs" : "licence";
+      if (lockState.step !== step || step === "macs") renderLockForm(step);
+    } else if (locked && (!$("lockList").firstChild || ["shared", "terms", "licence", "macs"].includes(lockState.step))) renderLockForm("mail");
   }
 
   // Erster Start (0.45, Variante W): Schrittzeile oben rechts, n = 1–3, 0 blendet sie aus
@@ -373,6 +447,62 @@
         }
       };
       form.append(onbSay(t("lockSharedTitle"), t("lockSharedText")), submit);
+      return;
+    }
+
+    // Ab dem Kauf-Launch ohne gültige Lizenz: kaufen, danach erneut prüfen
+    if (step === "licence") {
+      submit = go(t("lockLicenceBuy"));
+      submit.lastChild.textContent = "↗";
+      const foot = el("div", "onb-foot");
+      const again = button("onb-link", "(" + t("lockLicenceCheck") + ")", async () => {
+        again.disabled = true;
+        say(t("lockLicenceChecking"));
+        await checkAccount();
+        again.disabled = false;
+        if (lizenzFehlt()) say(t("lockLicenceNone"), true);
+        else signedIn();
+      });
+      const left = el("span");
+      left.append(again, " ", button("onb-link", "(" + t("accountSignOut") + ")", () => signOut()));
+      foot.append(left, el("span", null, account().email));
+      form.append(onbSay(t("lockLicenceTitle"), t("lockLicenceText")), submit, note, foot);
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        kaufen();
+        say(t("lockLicenceAfter"));
+      };
+      return;
+    }
+
+    // Gekauft, aber schon zwei Macs angemeldet: einen abmelden
+    if (step === "macs") {
+      const label = el("div", "onb-label");
+      label.append(el("span", null, "(" + t("lockMacsHere") + ")"), el("span", null, String(lizenz.macs.length)));
+      const list = el("div", "onb-list");
+      for (const m of lizenz.macs) {
+        const r = el("div", "onb-row");
+        const off = button("onb-link", "(" + t("lockMacsOff") + ")", async () => {
+          off.disabled = true;
+          say(t("lockLicenceChecking"));
+          try {
+            await holeLizenz(m.mac);
+            await pruefeLizenz();
+          } catch (err) {
+            say(t("accountOffline"), true);
+            off.disabled = false;
+            return;
+          }
+          applyLock();
+          if (!lizenzFehlt()) signedIn();
+        });
+        r.append(el("span", "onb-row-k", m.name || "Mac"), el("span", "onb-row-v", m.zuletzt ? new Date(m.zuletzt).toLocaleDateString(lang === "de" ? "de-DE" : "en-GB") : ""), el("span", "onb-row-x"));
+        r.lastChild.append(off);
+        list.appendChild(r);
+      }
+      const foot = el("div", "onb-foot");
+      foot.append(button("onb-link", "(" + t("lockMacsAccountOff") + ")", () => signOut()), el("span", null, account().email));
+      form.append(onbSay(t("lockMacsTitle"), t("lockMacsText")), label, list, note, foot);
       return;
     }
 
