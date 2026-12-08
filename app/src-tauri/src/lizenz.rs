@@ -28,6 +28,10 @@ pub struct Lizenz {
     pub art: String,
     pub iat: u64,
     pub exp: u64,
+    /// Entwicklermodus (08.12., Lukas): nur Konten mit app_metadata.developer.
+    /// Schaltet Vorab-Kanal und Testblöcke frei; fehlt er, gilt die Hauptversion.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dev: bool,
 }
 
 pub fn pruefe(token: &str, oeffentlich: &str, mac: &str, jetzt: u64) -> Result<Lizenz, String> {
@@ -144,6 +148,18 @@ mod tests {
         let t = token(&sk, &json(MAC, "voll", 2000));
         assert_eq!(pruefe(&t, &pk, "ffff0123456789abcdef0123456789ab", 1000).unwrap_err(), "Lizenz gehört zu einem anderen Mac");
         assert_eq!(pruefe(&t, &pk, MAC, 2000).unwrap_err(), "Lizenz abgelaufen");
+    }
+
+    #[test]
+    fn entwickler_nur_aus_signiertem_token() {
+        let (sk, pk) = setup();
+        assert!(!pruefe(&token(&sk, &json(MAC, "voll", 2000)), &pk, MAC, 1000).unwrap().dev);
+        let dev = json(MAC, "test", 2000).replace("}", r#","dev":true}"#);
+        assert!(pruefe(&token(&sk, &dev), &pk, MAC, 1000).unwrap().dev);
+        // dev nachträglich eingesetzt: Signatur passt nicht mehr
+        let ohne = token(&sk, &json(MAC, "test", 2000));
+        let (_, sig) = ohne.split_once('.').unwrap();
+        assert!(pruefe(&format!("{}.{sig}", URL_SAFE_NO_PAD.encode(&dev)), &pk, MAC, 1000).is_err());
     }
 
     #[test]

@@ -60,6 +60,10 @@ struct Settings {
     /// geschaltet mit ⌥-Klick auf die Version unter ☰ › Information.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     prerelease: bool,
+    /// Entwicklermodus (08.12.): nur gesetzt aus einem echten Lizenz-Token mit
+    /// `dev` (developer_sync). Ohne ihn gibt es keinen Vorab-Kanal.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    developer: bool,
     /// Speicherort der Bildschirmfotos vor „Bildschirmfotos in Archery“ (0.47.0),
     /// "" = macOS-Standard (Schreibtisch). Aus stellt ihn wieder her.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1586,7 +1590,7 @@ const PRERELEASE_FEED: &str = "https://github.com/lr-practice/archery-releases/r
 /// weiter als die letzte Vorabversion, gewinnt die Beta.
 async fn find_update(app: &AppHandle) -> Result<Option<tauri_plugin_updater::Update>, String> {
     use tauri_plugin_updater::UpdaterExt;
-    if load_settings(app).prerelease {
+    if pre_channel(&load_settings(app)) {
         let url = tauri::Url::parse(PRERELEASE_FEED).map_err(|e| e.to_string())?;
         if let Ok(updater) = app.updater_builder().endpoints(vec![url]).and_then(|b| b.build()) {
             match updater.check().await {
@@ -1599,14 +1603,44 @@ async fn find_update(app: &AppHandle) -> Result<Option<tauri_plugin_updater::Upd
     app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())
 }
 
+/// Vorab gilt nur im Entwicklermodus (08.12.): die Hauptversion bekommt nur Freigegebenes
+fn pre_channel(s: &Settings) -> bool {
+    s.prerelease && s.developer
+}
+
 #[tauri::command]
 fn update_channel(app: AppHandle) -> bool {
-    load_settings(&app).prerelease
+    pre_channel(&load_settings(&app))
 }
 
 #[tauri::command]
 fn set_update_channel(app: AppHandle, prerelease: bool) -> Result<(), String> {
-    update_settings(&app, |s| s.prerelease = prerelease)
+    update_settings(&app, |s| {
+        if prerelease && !s.developer {
+            return Err("developer".to_string());
+        }
+        s.prerelease = prerelease;
+        Ok(())
+    })?
+}
+
+/// Entwicklermodus aus dem Lizenz-Token dieses Macs (08.12., Lukas: „an dein
+/// Konto gebunden“). Nur ein echtes, gültiges Token mit `dev` schaltet ihn an;
+/// sonst ist er aus und der Kanal fällt auf die Hauptversion zurück.
+#[tauri::command]
+fn developer_sync(app: AppHandle, token: Option<String>) -> Result<bool, String> {
+    let jetzt = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let dev = token.is_some_and(|t| lizenz::pruefe(&t, lizenz::OEFFENTLICH, &lizenz::mac_id(), jetzt).is_ok_and(|l| l.dev));
+    update_settings(&app, |s| {
+        if s.developer != dev {
+            s.developer = dev;
+            // Neu freigeschaltet: wer vorher Vorab hatte, bleibt dort; aus: zurück auf die Hauptversion
+            if !dev {
+                s.prerelease = false;
+            }
+        }
+    })?;
+    Ok(dev)
 }
 
 #[tauri::command]
@@ -1680,7 +1714,7 @@ fn parse_versions(json: &str, with_pre: bool) -> Vec<VersionEntry> {
 
 #[tauri::command]
 async fn update_versions(app: AppHandle) -> Result<Vec<VersionEntry>, String> {
-    let pre = load_settings(&app).prerelease;
+    let pre = pre_channel(&load_settings(&app));
     let body = blocking(|| {
         let out = std::process::Command::new("/usr/bin/curl")
             .args(["-fsSL", "--max-time", "15", "-H", "Accept: application/vnd.github+json", RELEASES_API])
@@ -1953,6 +1987,7 @@ pub fn run() {
             update_check,
             update_channel,
             set_update_channel,
+            developer_sync,
             update_install,
             update_versions,
             update_install_version,

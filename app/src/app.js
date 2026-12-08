@@ -180,7 +180,7 @@
   // Ohne Netz bleibt alles, wie es ist.
   async function checkAccount() {
     const a = account();
-    if (!a) return;
+    if (!a) return syncDeveloper(null);
     if (!a.refresh) return signOut();
     try {
       saveSession(await auth("token?grant_type=refresh_token", { refresh_token: a.refresh }), a);
@@ -222,6 +222,7 @@
     setPref("lizenz", null);
     lizenz.gueltig = null;
     lizenz.fehler = null;
+    syncDeveloper(null);
     accessToken = null;
     lockState.email = "";
     lockState.mode = "in";
@@ -299,6 +300,26 @@
     await lizenzInfo();
     const token = pref("lizenz", null);
     lizenz.gueltig = token ? await invoke("lizenz_pruefen", { token }).catch(() => null) : null;
+    await syncDeveloper(token);
+  }
+
+  // ---- Entwicklermodus (08.12., Lukas: „Hauptversion komplett trennen von der
+  // Pre-Release“, „an dein Konto gebunden“). Nur ein signiertes Lizenz-Token mit
+  // dev (Konto mit app_metadata.developer) schaltet ihn an, geprüft in Rust.
+  // Ohne ihn: kein Block Updates, kein Vorab-Kanal, keine Testblöcke, und
+  // Test-Einstellungen stehen auf dem beschlossenen Stand. ----
+  let devMode = false;
+  async function syncDeveloper(token) {
+    const was = devMode;
+    devMode = await invoke("developer_sync", { token: token || null }).catch(() => false);
+    if (!devMode) resetTests();
+    if (devMode !== was && state.page === "settings") renderPage(true);
+  }
+  function resetTests() {
+    const I = window.ArchiverI18n;
+    if (I.glassMat() !== "now") I.setGlassMat("now");
+    if (I.glassLight() !== "now") I.setGlassLight("now");
+    if (lab().drop !== "mini") setLab({ drop: "mini" });
   }
 
   async function lizenzAbgleich() {
@@ -3187,10 +3208,11 @@
           })
         )
       );
-      drops.appendChild(blockRow(el("div", "p-block-text", t("labDropsText"))));
       const cur = lab();
+      // Varianten der Rückmeldung sind ein Test: nur im Entwicklermodus (08.12.)
+      if (devMode) drops.appendChild(blockRow(el("div", "p-block-text", t("labDropsText"))));
       // sieben Varianten in zwei Reihen, sonst passt die Zeile nicht ins Blatt
-      for (const [i, part] of [LAB_DROPS.slice(0, 4), LAB_DROPS.slice(4)].entries()) {
+      if (devMode) for (const [i, part] of [LAB_DROPS.slice(0, 4), LAB_DROPS.slice(4)].entries()) {
         drops.appendChild(
           blockRow(i ? "" : t("labDrop"), choice(part.map((id) => [id, t("labDrop_" + id)]), cur.drop, (id) => {
             setLab({ drop: id });
@@ -3198,10 +3220,10 @@
           }))
         );
       }
-      drops.appendChild(blockRow(el("div", "p-block-text", t("labDropText_" + cur.drop))));
+      if (devMode) drops.appendChild(blockRow(el("div", "p-block-text", t("labDropText_" + cur.drop))));
       wrap.appendChild(drops);
       wrap.appendChild(renderZoneGlass());
-      wrap.appendChild(renderGlassLab(rerender));
+      if (devMode) wrap.appendChild(renderGlassLab(rerender));
     }
 
     // Mac & Browser: Extension, Tray und Zonenleiste, Vorschau-Formate
@@ -3607,17 +3629,12 @@
           showVersion(pre);
         })
         .catch(() => {});
-    // ⌥-Klick blendet den Block „Updates“ ein. Ab Werk sehen ihn nur Macs mit
-    // Vorabversionen; Beta-Tester bekommen nur Freigegebenes, solange sie ihn
-    // nicht selbst aufdecken.
-    const updates = block(t("aboutUpdates"));
-    updates.hidden = true;
-    version.addEventListener("click", (e) => {
-      if (!e.altKey) return;
-      setPref("updatesShown", true);
-      updates.hidden = false;
-    });
+    // Block „Updates“ (Kanal, Version wählen) nur im Entwicklermodus (08.12.);
+    // der ⌥-Klick auf die Version ist raus, die Hauptversion zeigt ihn nie.
     meta.appendChild(blockRow(t("setVersionNow"), [version, button("p-link", t("updCheck"), () => checkUpdate(true))]));
+    if (!devMode) return [meta];
+    const updates = block(t("aboutUpdates"));
+    updates.appendChild(blockRow([el("div", null, t("devMode")), el("div", "p-block-text dim", t("devModeText"))], el("span", "dim", t("setOn"))));
     renderUpdates(updates, showVersion);
     return [meta, updates];
   }
@@ -3627,10 +3644,10 @@
   // wird wie bei einem Update, auch rückwärts; vorher fragt ein Dialog.
   async function renderUpdates(box, showVersion) {
     const pre = await invoke("update_channel").catch(() => false);
-    box.hidden = !(pre || pref("updatesShown", false));
     const current = TAURI.app && TAURI.app.getVersion ? await TAURI.app.getVersion().catch(() => "") : "";
     const head = box.firstChild;
-    box.replaceChildren(head);
+    const dev = head.nextSibling;
+    box.replaceChildren(head, dev);
     box.appendChild(
       blockRow(
         [el("div", null, t("updChannel")), el("div", "p-block-text dim", t(pre ? "updChannelPreText" : "updChannelBetaText"))],
@@ -3642,7 +3659,6 @@
           } catch (err) {
             return fail(err);
           }
-          setPref("updatesShown", true);
           showVersion(next);
           toast(t(next ? "prereleaseOn" : "prereleaseOff"));
           renderUpdates(box, showVersion);
