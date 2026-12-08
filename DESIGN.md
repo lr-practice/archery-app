@@ -1172,7 +1172,8 @@ Alle Angaben sind Klassen in `app.css`. Die Extension hat ihre eigenen Namen
   (öffnet den Stripe-Zahlungslink), Meldung, Fußzeile „(Erneut prüfen)
   (Abmelden)“ links, E-Mail rechts. „Zwei Macs in Gebrauch“: Satz, Mono-Zeile
   „(Macs mit dieser Lizenz) 2“, Liste `.onb-list` mit Name, zuletzt gesehen und
-  „(Abmelden)“ je Mac, Fußzeile „(Abmelden)“ für das Konto. Texte von
+  „(Abmelden)“ je Mac, Fußzeile „(Konto abmelden)“, damit sie sich von den
+  Mac-Knöpfen unterscheidet. Texte von
   Design & Marketing (08.12.).
 - **Konto (Einstellungen):** Oben über der Liste der Bereiche: „(Konto)“ und
   eine Liste als Knopf mit Status und Danach (Abonnent: Läuft bis). Öffnet

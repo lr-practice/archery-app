@@ -501,7 +501,7 @@
         list.appendChild(r);
       }
       const foot = el("div", "onb-foot");
-      foot.append(button("onb-link", "(" + t("accountSignOut") + ")", () => signOut()), el("span", null, account().email));
+      foot.append(button("onb-link", "(" + t("lockMacsAccountOff") + ")", () => signOut()), el("span", null, account().email));
       form.append(onbSay(t("lockMacsTitle"), t("lockMacsText")), label, list, note, foot);
       return;
     }
