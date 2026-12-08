@@ -11,8 +11,8 @@ use ed25519_dalek::{Signature, VerifyingKey};
 use serde::{Deserialize, Serialize};
 
 /// Öffentlicher Schlüssel (32 Byte, Base64). Den privaten Teil hat nur Supabase
-/// (Secret LIZENZ_SCHLUESSEL). Leer = noch nicht eingerichtet, dann ist jedes Token ungültig.
-pub const OEFFENTLICH: &str = "";
+/// (Secret LIZENZ_SCHLUESSEL). Erzeugt von Lukas am 08.12.2026.
+pub const OEFFENTLICH: &str = "hnDjcVXi5e77bwE5AOvu5Kv/sLVqdxKl+yRd0vQaCnA=";
 
 /// Ab hier verlangt die App eine Lizenz (Kauf-Launch 19.01.2027, 00:00 MEZ).
 pub const START: u64 = 1_800_313_200;
@@ -163,6 +163,12 @@ mod tests {
         let id = mac_id();
         assert_eq!(id.len(), 64);
         assert!(id.chars().all(|c| c.is_ascii_hexdigit()));
+    }
+
+    #[test]
+    fn eingebauter_schluessel_ist_gueltig() {
+        let b: [u8; 32] = STANDARD.decode(OEFFENTLICH).unwrap().try_into().unwrap();
+        assert!(VerifyingKey::from_bytes(&b).is_ok());
     }
 
     #[test]

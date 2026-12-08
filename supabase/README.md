@@ -15,7 +15,7 @@ bis Lukas Go gibt. Ablauf und Regeln: `functions/lizenz/logik.ts`, Tests in
    Die `.pem` wie den Updater-Key offline sichern, nie in ein Repo oder einen Archery-Ordner.
 2. **Supabase-Dashboard → Edge Functions → Secrets:** `LIZENZ_SCHLUESSEL` = privater Wert.
    Nach dem Stripe-Webhook (Schritt 5) auch `STRIPE_WEBHOOK_SECRET` = `whsec_…`.
-3. **Öffentlichen Wert** in `app/src-tauri/src/lizenz.rs` bei `OEFFENTLICH` eintragen
+3. **Öffentlicher Wert** steht seit 08.12. in `app/src-tauri/src/lizenz.rs` bei `OEFFENTLICH`
    (der darf öffentlich sein).
 4. **Tabellen** aus `migrations/20261208120000_lizenzen.sql` anwenden, **Funktionen**
    `lizenz` (mit JWT-Prüfung) und `stripe-webhook` (ohne, siehe `config.toml`) deployen.
