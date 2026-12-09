@@ -92,6 +92,17 @@ jobs:
           mkdir -p app/src/brand
           cp _brand/website/static/brand/archery-wordmark.svg app/src/brand/
           rm -rf _brand
+          # Startbild: Wortmarke fest ins HTML, nicht erst per fetch (0.52.2, im Startbild stand nur Text)
+          python3 - <<'PY'
+          p = "app/src/index.html"
+          s = open(p).read()
+          old = '<div class="splash-word">Archer<span class="wm-y">y</span></div>'
+          svg = open("app/src/brand/archery-wordmark.svg").read().strip()
+          assert s.count(old) == 1, "splash-word nicht gefunden"
+          s = s.replace(old, '<div class="splash-word" role="img" aria-label="Archery">' + svg + '</div>')
+          open(p, "w").write(s)
+          PY
+          grep -q 'class="splash-word" role="img"' app/src/index.html
 
       - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
 

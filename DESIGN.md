@@ -139,8 +139,9 @@ Für die Typografie gilt:
   dieselbe wie auf der Webseite. Record Laser fällt ganz weg. Sie liegt als
   Pfad in `app/src/brand/archery-wordmark.svg` (viewBox `0 0 271.04 72.8`,
   Oberlänge bei 0, Versalhöhe 56, Grundlinie 56.8, Unterlänge 16).
-  `useWordmark()` in `app.js` setzt sie im Startbild und im Kopf unter
-  Information ein. `.wmk` hat `height: .91em` und `vertical-align: -.2em`:
+  Im Startbild schreibt der Mac-Build sie fest in `index.html` (seit 0.52.2,
+  vorher kam sie per fetch und das Startbild zeigte nur Text).
+  `useWordmark()` in `app.js` setzt sie im Kopf unter Information ein. `.wmk` hat `height: .91em` und `vertical-align: -.2em`:
   Die Versalhöhe entspricht der von Melange (.7em), die Grundlinie sitzt auf
   der Textzeile. Die Farbe folgt `currentColor`.
 - Das kalligrafische A bleibt App-Icon und steht nie neben der Wortmarke.

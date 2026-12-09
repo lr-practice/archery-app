@@ -1,5 +1,9 @@
 # Changelog
 
+## App 0.52.2
+
+- Im Startbild steht wieder die Wortmarke statt des Texts „Archery“.
+
 ## App 0.52.1
 
 - Stage als Reiter und Typefaces sind ganz entfernt, auch im Entwicklermodus.
