@@ -8,7 +8,6 @@
 
 pub mod atlas;
 pub mod bridge;
-pub mod fonts;
 pub mod http_bridge;
 pub mod library;
 pub mod lizenz;
@@ -1181,44 +1180,6 @@ async fn write_note(app: AppHandle, state: State<'_, AppState>, path: String, te
     Ok(NoteSaved { path, hash })
 }
 
-/// Typefaces (0.49.0): alle Schnitte aus allen Zonen und die Familien, die der Mac kennt
-#[derive(serde::Serialize)]
-struct Typefaces {
-    faces: Vec<fonts::Face>,
-    active: Vec<String>,
-}
-
-#[tauri::command]
-async fn typefaces(state: State<'_, AppState>) -> Result<Typefaces, String> {
-    let lib = current(&state)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let faces = lib.font_files().into_iter().flat_map(|(abs, rel, added)| fonts::faces(&abs, &rel, added)).collect();
-        Typefaces { faces, active: fonts::active_families() }
-    })
-    .await
-    .map_err(|e| e.to_string())
-}
-
-/// Schriftdatei als Bytes für die Vorschau (0.50.2). Über das Asset-Protokoll
-/// lud WebKit Schriften nicht (Fonts brauchen CORS), dann stand überall die
-/// Grundschrift da. Nur Schriftdateien, sonst nichts.
-#[tauri::command]
-async fn font_data(path: String) -> Result<tauri::ipc::Response, String> {
-    let p = std::path::PathBuf::from(&path);
-    if !fonts::is_font(&p) {
-        return Err("not-a-font".into());
-    }
-    let bytes = tauri::async_runtime::spawn_blocking(move || std::fs::read(&p)).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())?;
-    Ok(tauri::ipc::Response::new(bytes))
-}
-
-#[tauri::command]
-async fn set_font_active(paths: Vec<String>, on: bool) -> Result<Vec<String>, String> {
-    tauri::async_runtime::spawn_blocking(move || fonts::set_active(&paths, on).map(|_| fonts::active_families()))
-        .await
-        .map_err(|e| e.to_string())?
-}
-
 #[tauri::command]
 async fn deleted_items(state: State<'_, AppState>) -> Result<Vec<library::DeletedItem>, String> {
     let lib = current(&state)?;
@@ -1912,9 +1873,6 @@ pub fn run() {
             start_info,
             lizenz_info,
             lizenz_pruefen,
-            typefaces,
-            font_data,
-            set_font_active,
             bridge_browsers,
             extension_status,
             pick_folder,

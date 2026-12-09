@@ -867,11 +867,8 @@ Alle Angaben sind Klassen in `app.css`. Die Extension hat ihre eigenen Namen
   Zeile des Blocks: „Entwicklermodus · An“ mit Satz. Der ⌥-Klick auf die
   Versionsnummer ist raus. Ohne Entwicklermodus gilt immer Beta, auch wenn
   vorher Vorab gewählt war.
-- **Entwicklermodus zeigt außerdem (0.52.0, Lukas 08.12.):** die Reiter
-  Stage (4.30) und Typefaces (4.29). Ohne ihn fehlen beide, der Ordner
-  „Typefaces“ ist dann eine normale Zone. Der Block Test und die Varianten
-  der Drop-Rückmeldung sind seit 0.52.0 entfernt, die Wahl steht fest (2.4,
-  4.1, 4.24b).
+- **Tests:** Der Block Test und die Varianten der Drop-Rückmeldung sind seit
+  0.52.0 entfernt, die Wahl steht fest (2.4, 4.1, 4.24b).
 - **Kürzel:** ⌘I öffnet Information.
 
 ### 4.25 Stage (App 0.39.1 als Wolke, neu 0.41.0, als Atlas 0.42.0, Collection 0.42.1, Stage seit 0.43.4, `cloud.css`, `cloud.js`)
@@ -1217,103 +1214,16 @@ Zwischen Kopf und Inhalt stehen auf allen Seiten 24–44 px (vorher 40–96 px).
 Die Einstellungen bleiben Seitenblatt (ein Vollbild-Versuch in 0.42.2 ist in
 0.42.3 zurückgenommen).
 
-### 4.29 Typefaces (App 0.49.0, Lukas 01.12., `.tf-*`, `fonts.rs`)
+### 4.29 Typefaces und 4.30 Stage als Reiter (App 0.49.0 bis 0.52.0, entfernt in 0.52.1)
 
-- **Ort:** Eigener Reiter „Typefaces“ in der Navigation nach „Alle Objekte“
-  (und Screenshots), seit 0.52.0 nur im Entwicklermodus (4.22a). In einer Familie folgt „› Name“. Schriften
-  sind keine Objekte: Sie kommen aus allen Zonen (otf, ttf, ttc, otc, woff,
-  woff2), stehen aber nicht in Übersicht, Alle Objekte oder Suche.
-- **Ablegen (0.49.1):** Auf Typefaces gezogene Schriften und Ordner landen im
-  Ordner „Typefaces“ der Bibliothek. Lose Schriften ohne Ziel und Ordner, die
-  nur Schriften enthalten, ebenso. Der Ordner ist wie Screenshots keine Zone
-  (fehlt in Übersicht, Palette, Zonenleiste und Extension). In eine Zone
-  gezogene Schriften bleiben dort.
-- **Übersicht:** Kopf „Typefaces“ mit Satz „N Familien aus allen Zonen, M
-  aktiv“. Filter Alle, Aktiv und die vorkommenden Klassen (Serif, Sans, Mono,
-  Display, Script aus OS/2 und Panose). Ansichten Liste (Standard), Karten,
-  Probe, Foundries (gruppiert nach Hersteller aus der Schriftdatei, Name-ID 8).
-  Probetext-Feld und Sortierung Name, Neu, Zone darunter. Liste: Name 19 px,
-  Meta in Mono, Probe 30 px in der Schrift; Karten wie Zonenkarten ohne Bild
-  (3:2, „Aa“ 64 px); Probe 52 px über die ganze Breite.
-- **Aktiv:** ein Wort in Mono, „(Aktiv)“ in voller Farbe, „(Aktivieren)“
-  gedimmt, WOFF „(Nur ansehen)“. Keine Farbe, kein Ring. Aktiv heißt: Der Mac
-  kennt die Familie (CoreText), egal woher sie installiert ist. Aktivieren
-  meldet die Dateien dauerhaft für den Benutzer an, ohne sie zu kopieren.
-- **Familie (Schriftmuster, angelehnt an die Seiten der Foundries):** Name in
-  der Schrift 64–180 px, darunter Meta und Aktiv. Tester als Fläche
-  (ink × 0.03, `--r-lg`): Schnitt, Größe 12–240 px, Zeilenabstand 0.8–2,
-  Ausrichtung (Standard Mitte), Farben, Text frei editierbar und mittig,
-  Vorlagen Headline, Pangramm, Ziffern, Absatz. Danach Schnitte (40 px, je in
-  sich selbst), Wasserfall 96–11 px, Zeichen als Raster, Text in 24 und 15 px,
-  Dateien.
-- **Ausnahme Farbe:** Die Farbfelder im Tester (Papier, Rot, Blau) sind
-  Inhalt zum Testen der Schrift, keine Oberfläche. Sonst gelten die Tokens.
-- **Laden (0.50.2, Lukas 04.12.: „super laggy“, „immer noch die
-  Melange“):** Jede Probe lädt ihre Schrift erst, wenn sie bis 600 px ans
-  Fenster kommt, höchstens vier zugleich, als Bytes über `font_data` (über das
-  Asset-Protokoll lud WebKit keine Schriften, dann stand die Grundschrift da).
-  Bis dahin ist die Probe unsichtbar und blendet in 0.25 s ein; lädt eine
-  Schrift nicht, steht die Probe auf 35 % in der Grundschrift. Bei
-  `prefers-reduced-motion` ohne Einblenden.
-- **Familien (0.50.2):** WOFF und WOFF2 liefern jetzt ihre echten Namen
-  (vorher Dateiname, jede Datei eine eigene Familie). Fehlt der typografische
-  Familienname (Name-ID 16) und steht der Schnitt im Familiennamen („Inter
-  Medium“), gehört er zur Familie „Inter“. Ohne lesbare Namen gilt der
-  Dateiname ohne Schnitt-Wörter („Inter-BoldItalic“ → Inter, Bold Italic).
-  Gleiche Namen mit anderer Schreibweise oder Trennern sind eine Familie.
-  Eigene Familien wie „Inter Display“ bleiben getrennt.
-
-### 4.30 Stage als Reiter (App 0.50.0, Lukas 03.12., `.p-stage-page`, `renderStage`, `stageSection`)
-
-- **Zweck:** Eine Canvas, auf der alle Bilder als Wolke/Landschaft liegen, wie
-  die Stage, aber für die ganze Bibliothek (Lukas 03.12.: „eine Ansicht in der
-  Art der Cloud, wo man alle Referenzen sieht“, „quasi die Stage als Ansicht“,
-  dann „eine generelle Canvas … bzw. das Stage-Feature prominenter platzieren“).
-  Erst als vierte Ansicht in Alle Objekte gebaut, noch vor dem ersten Build
-  zum eigenen Reiter gemacht.
-- **Ort:** Reiter „Stage“ in der Navigation direkt nach „Alle Objekte“, seit
-  0.52.0 nur im Entwicklermodus (4.22a), außer in einer Zone und in Zuletzt
-  gelöscht. Die Stage aus der Lightbox (4.25) bleibt für alle. Die Fläche füllt das Fenster
-  unter der Navigation, ohne Seitenkopf. Mit Suche gilt die Trefferliste,
-  Filter wirken mit.
-- **Leiste:** unten mittig, 20 px über der Kante, Glas wie das Menü
-  (`--menu-bg`, `--menu-shadow`, `blur(24px)`, `--r-lg`). Chips „(Wolke)“ und
-  „(Zonen)“ (`archiver.stageOrder`, im Code `color`/`zones`), daneben die
-  Größenstufen wie im Raster.
-- **Ordnung:** Ab Werk Wolke: der ganze Katalog als eine große runde Wolke,
-  sortiert wie das Spektrum der Stage (Farbton, dann Weiß, Grau, Schwarz;
-  Lukas 03.12.: „standardmäßig wird der gesamte Katalog als eine große Wolke
-  dargestellt“). Zonen: je Zone eine runde Insel (Zeilen gleicher Höhe, Breite
-  folgt einem Kreis), darüber Name und Anzahl wie der Abschnittskopf; Klick
-  aufs Label öffnet die Zone. Die Inseln als Landschaft: die größte in der
-  Mitte, die anderen auf einer Spirale am ersten freien Platz, gestreckt aufs
-  Seitenverhältnis des Fensters.
-- **Maß:** Zeilenhöhe = Größenstufe (`SIZES`), Seitenverhältnis 0.5–2,
-  Abstand 12 % davon, zwischen Inseln 70 %.
-- **Bewegen:** Ziehen auf freier Fläche schiebt, Scrollen schiebt, Pinch oder
-  ⌘/⌃-Scrollen zoomt (0.02–4) um den Zeiger, Doppelklick ins Leere passt ein
-  (90 % Breite, 80 % Höhe, höchstens 1:1). Labels bleiben beim Zoomen gleich
-  groß (15 px Name, 13 px Anzahl). Die Lage gilt bis zum Neustart oder bis sich
-  Ordnung, Größe oder Menge ändern, dann passt sie neu ein.
-- **Gezeichnet (0.50.1):** auf einem Canvas, nicht als Karten (Lukas 03.12.:
-  „es laggt halt meeega“). Gezeichnet wird nur, was im Fenster liegt; Bilder
-  laden zu sechst, sichtbare zuerst; klein gezeigt kommt eine Kopie mit 128 px
-  langer Seite, groß das Vorschaubild. Bild „cover“ in die Kachel, bis zum
-  Laden `--thumb-bg`. Auswahl als 1 px gestrichelter Rahmen in `--p-text`,
-  2.5 px Abstand, die übrigen auf 40 % wie im Raster.
-- **Easing (0.50.1, Lukas 03.12.: „alles bisschen smoother, Easing
-  animiert“):** Zoomen gleitet zum Ziel (je Bild 20 % des Rests), der Punkt
-  unter dem Zeiger bleibt stehen. Loslassen nach schnellem Ziehen läuft aus
-  (× 0.92 je Bild). Einpassen und Wechsel von Ordnung oder Größe gleiten
-  0.6 s mit Ease-out (1 − (1 − t)³): jedes Bild von seinem alten Platz, neue
-  und Labels blenden ein. Überfahren hebt das Bild um 4 %, Bilder blenden beim
-  Laden in 0.25 s ein. Bei `prefers-reduced-motion` springt alles ohne Gleiten.
-- **Objekte:** wie im Raster: Klick wählt (⌘/⇧ mehrere), Doppelklick
-  Lightbox (← → in der Reihenfolge der Stage), Rechtsklick wie in den Zonen
-  (Auf der Stage öffnen), Ziehen nach außen. Kein freies Verschieben, nichts
-  wird gespeichert.
-- **Nicht:** keine eigene Fläche oder Rahmen um die Canvas, keine Schatten an
-  den Bildern. Die Extension kennt den Reiter nicht.
+- Beide Reiter sind raus, auch im Entwicklermodus (Lukas 09.12.: „komplett
+  rausnehmen“). Mit Typefaces gingen `fonts.rs`, die Befehle `typefaces`,
+  `font_data`, `set_font_active`, der Ordner „Typefaces“ als Sonderort und
+  das Kopieren von Schriften beim Ablegen. Schriften werden wie vor 0.49.1
+  nicht übernommen. Ein schon angelegter Ordner „Typefaces“ ist eine normale
+  Zone. Die Stage aus der Lightbox (4.25) bleibt.
+- Der Code steht in der Geschichte von archery-app (0.49.0 #44, 0.49.1 #45,
+  0.50.0 #46, 0.50.1 #47, 0.50.2 #48), falls einer der Reiter zurückkommt.
 
 ## 5. Bekannte Abweichungen
 

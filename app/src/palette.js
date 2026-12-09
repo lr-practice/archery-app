@@ -120,7 +120,7 @@
     }
     state.dirty = false;
     // Screenshots ist keine Zone, nur der eigene Knopf (0.48.0, app.js state.shotZone)
-    state.zones = state.snap ? orderZones(state.snap.zones.filter((z) => z.path.split("/")[0] !== SHOTS && z.path.split("/")[0] !== "Typefaces")) : [];
+    state.zones = state.snap ? orderZones(state.snap.zones.filter((z) => z.path.split("/")[0] !== SHOTS)) : [];
   }
 
   function itemsOf(zone) {
