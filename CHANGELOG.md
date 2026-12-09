@@ -1,5 +1,13 @@
 # Changelog
 
+## App 0.52.1
+
+- Stage als Reiter und Typefaces sind ganz entfernt, auch im Entwicklermodus.
+  Die Stage aus der Lightbox bleibt.
+- Schriften werden beim Ablegen nicht mehr übernommen. Ein schon angelegter
+  Ordner „Typefaces“ erscheint als normale Zone, auch in Tray, Zonenleiste und
+  Extension.
+
 ## App 0.52.0
 
 - Stage und Typefaces gibt es als Reiter nur noch im Entwicklermodus. In der

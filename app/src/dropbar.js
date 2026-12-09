@@ -62,7 +62,7 @@
     }
     state.dirty = false;
     // Screenshots ist keine Zone und kein Ziel (0.48.0)
-    state.zones = state.snap ? orderZones(state.snap.zones.filter((z) => !["Screenshots", "Typefaces"].includes(z.path.split("/")[0]))).slice(0, HOT) : [];
+    state.zones = state.snap ? orderZones(state.snap.zones.filter((z) => z.path.split("/")[0] !== "Screenshots")).slice(0, HOT) : [];
   }
 
   function render() {

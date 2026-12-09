@@ -398,7 +398,7 @@ fn visible_zones(zones: Vec<Zone>) -> Vec<Zone> {
         .into_iter()
         .filter(|z| !z.path.is_empty())
         // Screenshots ist ein eigener Bereich der App, kein Ziel (0.48.0)
-        .filter(|z| !matches!(z.path.split('/').next(), Some(crate::library::SHOTS) | Some(crate::library::TYPEFACES)))
+        .filter(|z| z.path.split('/').next() != Some(crate::library::SHOTS))
         .filter(|z| z.count > 0 || !paths.iter().any(|p| p.starts_with(&format!("{}/", z.path))))
         .collect()
 }
