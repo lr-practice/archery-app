@@ -67,22 +67,16 @@
   function applyTopFade() {
     document.documentElement.dataset.topfade = "glass";
   }
-  // Glas im hellen Modus, zum Testen (0.48.1): heute, weiß, Popover oder beides.
-  // i18n.js liest archiver.glassLight für set_appearance und html[data-glasslight].
-  const GLASS_LIGHTS = ["now", "white", "popover", "both"];
-  // App-Glas, Test 0.48.1 (i18n.js archiver.glassMat)
-  const GLASS_MATS = ["now", "thin", "material", "light"];
 
-  // Auswahl: ruhige gestrichelte Outline oder eine, die langsam um das Objekt läuft
   // Fensterhintergrund (Mac): --win-alpha deckt die macOS-Unschärfe. Den Wert setzt
   // seit 0.30 der Glas-Regler (i18n.js applyGlass), Standard wie der Tray.
   function applyWinAlpha() {
     document.documentElement.dataset.winalpha = "on";
   }
 
-  function applyFocusAnim(on) {
-    if (on) document.documentElement.dataset.focusanim = "on";
-    else delete document.documentElement.dataset.focusanim;
+  // Auswahl: seit 0.52.0 fest die umlaufende Outline (Lukas 08.12., DESIGN 4.1)
+  function applyFocusAnim() {
+    document.documentElement.dataset.focusanim = "on";
   }
 
   function pref(key, fallback) {
@@ -100,19 +94,9 @@
     } catch {}
   }
 
-  // Drop-Feedback (Einstellungen › Darstellung, bis 0.43.1 im Labor): nur auf
-  // diesem Mac, dropfx.js liest archiver.lab selbst (DESIGN 4.24b).
-  const LAB_DROPS = ["mini", "check", "ring", "count", "name", "after", "glow"];
-  function lab() {
-    const v = pref("lab", null) || {};
-    return { drop: LAB_DROPS.includes(v.drop) ? v.drop : "mini" };
-  }
   // Navigation: seit 0.48.1 fest die Titelzeile aus dem Labor (Lukas 26.11., DESIGN 4.2a)
   function applyNavLab() {
     document.documentElement.dataset.navlab = "title";
-  }
-  function setLab(patch) {
-    setPref("lab", { ...lab(), ...patch });
   }
 
   // Studio-Funktionen (Einstellungen › Studio): jede einzeln abschaltbar, Standard an.
@@ -306,20 +290,16 @@
   // ---- Entwicklermodus (08.12., Lukas: „Hauptversion komplett trennen von der
   // Pre-Release“, „an dein Konto gebunden“). Nur ein signiertes Lizenz-Token mit
   // dev (Konto mit app_metadata.developer) schaltet ihn an, geprüft in Rust.
-  // Ohne ihn: kein Block Updates, kein Vorab-Kanal, keine Testblöcke, und
-  // Test-Einstellungen stehen auf dem beschlossenen Stand. ----
+  // Ohne ihn: kein Block Updates, kein Vorab-Kanal, keine Stage, keine Typefaces. ----
   let devMode = false;
   async function syncDeveloper(token) {
     const was = devMode;
     devMode = await invoke("developer_sync", { token: token || null }).catch(() => false);
-    if (!devMode) resetTests();
-    if (devMode !== was && state.page === "settings") renderPage(true);
-  }
-  function resetTests() {
-    const I = window.ArchiverI18n;
-    if (I.glassMat() !== "now") I.setGlassMat("now");
-    if (I.glassLight() !== "now") I.setGlassLight("now");
-    if (lab().drop !== "mini") setLab({ drop: "mini" });
+    if (devMode === was) return;
+    // ohne Entwicklermodus keine Stage und keine Typefaces (0.52.0)
+    if (!devMode && (state.focus === STAGE || state.focus === TYPES)) state.focus = null;
+    if (state.root) refresh();
+    if (state.page === "settings") renderPage(true);
   }
 
   async function lizenzAbgleich() {
@@ -705,7 +685,7 @@
 
   applyRadius(pref("radius", "soft"));
   applyTopFade();
-  applyFocusAnim(pref("focusAnim", false));
+  applyFocusAnim();
   applyWinAlpha();
   applyNavLab();
 
@@ -1001,8 +981,9 @@
     // Ordner bleibt, steht aber nicht in der Übersicht, in Alle Objekte und in
     // „Verschieben nach“; der Reiter öffnet ihn über state.shotZone.
     state.shotZone = snap.zones.find((z) => z.path === SHOTS) || null;
-    // 0.49.1: der Ordner Typefaces ist ebenso keine Zone, Typefaces zeigt seine Schriften
-    state.zones = orderZones(displayZones(snap.zones.filter((z) => !isShots(z.path) && z.path.split("/")[0] !== TYPE_DIR)));
+    // 0.49.1: der Ordner Typefaces ist ebenso keine Zone, Typefaces zeigt seine Schriften.
+    // Ohne Entwicklermodus (0.52.0) gibt es den Reiter nicht, dann ist er eine normale Zone.
+    state.zones = orderZones(displayZones(snap.zones.filter((z) => !isShots(z.path) && !(devMode && z.path.split("/")[0] === TYPE_DIR))));
     syncZoneOrder();
     state.items = snap.items;
     state.byPath = new Map(snap.items.map((i) => [i.path, i]));
@@ -1404,11 +1385,11 @@
     } else {
       btns.push(navButton(t("navAll"), state.focus === ALL || !!state.query.trim(), () => setFocus(ALL)));
     }
-    // Stage (0.50.0): immer da, gleich nach Alle Objekte
-    if (!inZone && state.focus !== DELETED) btns.push(navButton(t("navStage"), state.focus === STAGE && !state.query.trim(), () => setFocus(STAGE)));
+    // Stage (0.50.0) und Typefaces (0.49.0): seit 0.52.0 nur im Entwicklermodus (Lukas 08.12.)
+    if (devMode && !inZone && state.focus !== DELETED) btns.push(navButton(t("navStage"), state.focus === STAGE && !state.query.trim(), () => setFocus(STAGE)));
     if (hasShots() && !inZone && state.focus !== DELETED) btns.push(navButton(SHOTS, inShots, () => setFocus(SHOTS)));
-    // Typefaces (0.49.0): immer da; in einer Familie folgt ihr Name
-    if (!inZone && state.focus !== DELETED) {
+    // Typefaces: in einer Familie folgt ihr Name
+    if (devMode && !inZone && state.focus !== DELETED) {
       const inTypes = state.focus === TYPES && !state.query.trim();
       btns.push(navButton(t("navTypefaces"), inTypes && !state.tf.family, () => ((state.tf.family = null), (state.tf.loaded = false), setFocus(TYPES))));
       if (inTypes && state.tf.family) {
@@ -3183,16 +3164,6 @@
         )
       );
       look.appendChild(blockRow(el("div", "p-block-text", t("setLbTextText"))));
-      look.appendChild(
-        blockRow(
-          t("setFocusAnim"),
-          choice([["off", t("setFocusStill")], ["on", t("setFocusRun")]], pref("focusAnim", false) ? "on" : "off", (id) => {
-            setPref("focusAnim", id === "on");
-            applyFocusAnim(id === "on");
-            rerender();
-          })
-        )
-      );
       wrap.appendChild(look);
       wrap.appendChild(renderGlassSettings());
       // 0.48.1 (Lukas 26.11.): Ziehen und Ablegen in einem Block, Active Zones
@@ -3208,22 +3179,8 @@
           })
         )
       );
-      const cur = lab();
-      // Varianten der Rückmeldung sind ein Test: nur im Entwicklermodus (08.12.)
-      if (devMode) drops.appendChild(blockRow(el("div", "p-block-text", t("labDropsText"))));
-      // sieben Varianten in zwei Reihen, sonst passt die Zeile nicht ins Blatt
-      if (devMode) for (const [i, part] of [LAB_DROPS.slice(0, 4), LAB_DROPS.slice(4)].entries()) {
-        drops.appendChild(
-          blockRow(i ? "" : t("labDrop"), choice(part.map((id) => [id, t("labDrop_" + id)]), cur.drop, (id) => {
-            setLab({ drop: id });
-            rerender();
-          }))
-        );
-      }
-      if (devMode) drops.appendChild(blockRow(el("div", "p-block-text", t("labDropText_" + cur.drop))));
       wrap.appendChild(drops);
       wrap.appendChild(renderZoneGlass());
-      if (devMode) wrap.appendChild(renderGlassLab(rerender));
     }
 
     // Mac & Browser: Extension, Tray und Zonenleiste, Vorschau-Formate
@@ -3449,34 +3406,6 @@
     const I = window.ArchiverI18n;
     return glassSlider("setGlass", "setGlassText", 40, I.glass, I.setGlass, () => (document.documentElement.classList.contains("light") ? 0.78 : 0.72));
   }
-  // Test (0.48.1, Lukas 26.11.): App-Glas und Glas im hellen Modus. Nur bis
-  // Lukas gewählt hat, dann fest und dieser Block entfällt.
-  function renderGlassLab(rerender) {
-    const b = block(t("labTest"));
-    b.appendChild(blockRow(el("div", "p-block-text", t("labTestText"))));
-    b.appendChild(
-      blockRow(
-        t("setGlassMat"),
-        choice(GLASS_MATS.map((id) => [id, t("glassMat_" + id)]), window.ArchiverI18n.glassMat(), (id) => {
-          window.ArchiverI18n.setGlassMat(id);
-          rerender();
-        })
-      )
-    );
-    b.appendChild(blockRow(el("div", "p-block-text", t("setGlassMatText"))));
-    b.appendChild(
-      blockRow(
-        t("setGlassLight"),
-        choice(GLASS_LIGHTS.map((id) => [id, t("glassLight_" + id)]), window.ArchiverI18n.glassLight(), (id) => {
-          window.ArchiverI18n.setGlassLight(id);
-          rerender();
-        })
-      )
-    );
-    b.appendChild(blockRow(el("div", "p-block-text", t("setGlassLightText"))));
-    return b;
-  }
-
   // Zonenglas steht seit 0.48.1 unter Ziehen & Ablegen
   function renderZoneGlass() {
     const I = window.ArchiverI18n;
@@ -5482,7 +5411,7 @@
   const LB_CARD_MIN = 260;
   let lbFlipped = false;
   function lbTextStyle() {
-    return pref("lbTextStyle", "back") === "spread" ? "spread" : "back";
+    return pref("lbTextStyle", "spread") === "back" ? "back" : "spread";
   }
   function lbCaptionItem() {
     const item = lightboxItem();

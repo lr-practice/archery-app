@@ -813,20 +813,6 @@
       reveal: "Show in Finder",
       openFile: "Open",
       makeHot: "Make Active Zone",
-      labTest: "Test",
-      labTestText: "Only until we have decided. Try it over bright and dark windows, then this block goes away again.",
-      setGlassMat: "App glass",
-      glassMat_now: "Today",
-      glassMat_thin: "Thin",
-      glassMat_material: "Material",
-      glassMat_light: "Light",
-      setGlassMatText: "Today: veil at 72 % (light 78 %). Thin: veil at 48 %, more colour from behind. Material: stronger Mac material that tints with the desktop, veil at 56 %. Light: veil brighter at the top and denser at the bottom, with a fine light edge. Set the Glass slider to Default first.",
-      setGlassLight: "Glass in light mode",
-      glassLight_now: "Today",
-      glassLight_white: "White",
-      glassLight_popover: "Popover",
-      glassLight_both: "Both",
-      setGlassLightText: "Today: grey veil on the sidebar material. White: white veil. Popover: brighter Mac material. Both: white veil on Popover. Only visible on the Mac in light mode.",
       setDrag: "Drag & drop",
       setFolderStyle: "Folders in a zone",
       setSecDisplay: "Display",
@@ -834,22 +820,6 @@
       setSecApp: "App",
       ctxCover: "Use as zone cover",
       ctxCoverOff: "Reset zone cover",
-      labDropsText: "How an Active Zone card shows that something arrived, in the app and in the zone bar (⌥ while dragging files).",
-      labDrop: "Feedback",
-      labDrop_mini: "Thumbnail",
-      labDrop_check: "Check",
-      labDrop_ring: "Ring",
-      labDrop_count: "Counter",
-      labDrop_name: "File name",
-      labDrop_after: "Afterimage",
-      labDrop_glow: "Glow",
-      labDropText_mini: "The image flies from the pointer into the corner of the card, with +N for several files.",
-      labDropText_check: "A fine check appears before “Saved”.",
-      labDropText_ring: "The dashed ring closes in one stroke.",
-      labDropText_count: "The zone number rolls to +N.",
-      labDropText_name: "The zone name rolls to the file name and back.",
-      labDropText_after: "A grey imprint of the image fades in the card.",
-      labDropText_glow: "The card glows briefly, as before 0.40.22.",
       setVersion: "Version",
       setVersionNow: "Installed",
       updCheck: "Check for updates",
@@ -858,9 +828,6 @@
       featTools: "Tools",
       setFolderCards: "Cards",
       setFolderList: "List",
-      setFocusAnim: "Selection outline",
-      setFocusStill: "Still",
-      setFocusRun: "Running",
       setWinAlpha: "Window background",
       setReloadAnim: "Reload (⌘R)",
       setReloadPlain: "Instant",
@@ -1720,20 +1687,6 @@
       reveal: "Im Finder zeigen",
       openFile: "Öffnen",
       makeHot: "Zur Active Zone machen",
-      labTest: "Test",
-      labTestText: "Nur bis wir entschieden haben. Am besten über hellen und dunklen Fenstern ausprobieren, danach fällt der Block wieder weg.",
-      setGlassMat: "App-Glas",
-      glassMat_now: "Heute",
-      glassMat_thin: "Dünn",
-      glassMat_material: "Material",
-      glassMat_light: "Licht",
-      setGlassMatText: "Heute: Schleier 72 % (hell 78 %). Dünn: Schleier 48 %, mehr Farbe von hinten. Material: kräftigeres Mac-Material, das sich mit dem Desktop färbt, Schleier 56 %. Licht: Schleier oben heller, unten dichter, dazu eine feine Lichtkante. Den Regler Glas vorher auf Standard stellen.",
-      setGlassLight: "Glas im hellen Modus",
-      glassLight_now: "Heute",
-      glassLight_white: "Weiß",
-      glassLight_popover: "Popover",
-      glassLight_both: "Beides",
-      setGlassLightText: "Heute: grauer Schleier auf dem Seitenleisten-Material. Weiß: weißer Schleier. Popover: helleres Mac-Material. Beides: weißer Schleier auf Popover. Nur auf dem Mac im hellen Modus zu sehen.",
       setDrag: "Ziehen & Ablegen",
       setFolderStyle: "Ordner in einer Zone",
       setSecDisplay: "Darstellung",
@@ -1741,22 +1694,6 @@
       setSecApp: "App",
       ctxCover: "Als Titelbild der Zone",
       ctxCoverOff: "Titelbild zurücksetzen",
-      labDropsText: "Wie eine Active-Zone-Karte zeigt, dass etwas angekommen ist, in der App und in der Zonenleiste (⌥ beim Ziehen von Dateien).",
-      labDrop: "Rückmeldung",
-      labDrop_mini: "Miniatur",
-      labDrop_check: "Haken",
-      labDrop_ring: "Ring",
-      labDrop_count: "Zähler",
-      labDrop_name: "Dateiname",
-      labDrop_after: "Nachbild",
-      labDrop_glow: "Glühen",
-      labDropText_mini: "Das Bild fliegt vom Zeiger in die Ecke der Karte, bei mehreren Dateien mit +N.",
-      labDropText_check: "Ein feiner Haken steht vor „Gesichert“.",
-      labDropText_ring: "Der gestrichelte Ring schließt sich in einem Zug.",
-      labDropText_count: "Die Nummer der Zone rollt auf +N.",
-      labDropText_name: "Der Zonenname rollt zum Dateinamen und zurück.",
-      labDropText_after: "Ein grauer Abdruck des Bildes verblasst in der Karte.",
-      labDropText_glow: "Die Karte glüht kurz, wie vor 0.40.22.",
       setVersion: "Version",
       setVersionNow: "Installiert",
       updCheck: "Nach Updates suchen",
@@ -1765,9 +1702,6 @@
       featTools: "Werkzeuge",
       setFolderCards: "Karten",
       setFolderList: "Liste",
-      setFocusAnim: "Auswahl-Outline",
-      setFocusStill: "Ruhig",
-      setFocusRun: "Umlaufend",
       setWinAlpha: "Fensterhintergrund",
       setReloadAnim: "Neu laden (⌘R)",
       setReloadPlain: "Sofort",
@@ -1838,9 +1772,9 @@
   function theme() {
     try {
       const v = JSON.parse(localStorage.getItem("archiver.theme"));
-      if (v === "light" || v === "dark") return v;
+      if (v === "light" || v === "system") return v;
     } catch (e) {}
-    return "system";
+    return "dark"; // ab Werk Dunkel (0.52.0, Lukas 08.12.)
   }
   function applyTheme() {
     const v = theme();
@@ -1850,53 +1784,16 @@
     const tauri = global.__TAURI__;
     if (tauri && tauri.core) tauri.core.invoke("set_appearance", { light, glass: glassLight(), mat: glassMat() }).catch(() => {});
   }
-  // Glas im hellen Modus, Test 0.48.1 (app.js renderGlassLab): "now" Seitenleiste
-  // mit hellgrauem Schleier, "white" weißer Schleier, "popover" helleres
-  // Mac-Material, "both" beides. lib.rs set_appearance wählt das Material.
+  // Glas seit 0.52.0 fest (Lukas 08.12., DESIGN 2.4): App-Glas „material“
+  // (Under-Window-Material in lib.rs, html[data-glassmat]), im hellen Modus wie
+  // bisher Seitenleiste mit hellgrauem Schleier. Die Tests aus 0.48.1 sind entfernt.
   function glassLight() {
-    try {
-      const v = JSON.parse(localStorage.getItem("archiver.glassLight"));
-      if (["white", "popover", "both"].includes(v)) return v;
-    } catch (e) {}
     return "now";
   }
-  function applyGlassLight() {
-    const v = glassLight();
-    if (v === "now") delete document.documentElement.dataset.glasslight;
-    else document.documentElement.dataset.glasslight = v;
-  }
-  function setGlassLight(v) {
-    try {
-      localStorage.setItem("archiver.glassLight", JSON.stringify(v));
-    } catch (e) {}
-    applyGlassLight();
-    applyTheme();
-  }
-  applyGlassLight();
-  // App-Glas, Test 0.48.1 (Lukas 26.11.): "now" wie bisher, "thin" dünner
-  // Schleier, "material" kräftigeres Mac-Material (lib.rs), "light" Lichtführung
-  // im Schleier. Setzt html[data-glassmat], app.css malt.
-  const GLASS_MATS = ["thin", "material", "light"];
   function glassMat() {
-    try {
-      const v = JSON.parse(localStorage.getItem("archiver.glassMat"));
-      if (GLASS_MATS.includes(v)) return v;
-    } catch (e) {}
-    return "now";
+    return "material";
   }
-  function applyGlassMat() {
-    const v = glassMat();
-    if (v === "now") delete document.documentElement.dataset.glassmat;
-    else document.documentElement.dataset.glassmat = v;
-  }
-  function setGlassMat(v) {
-    try {
-      localStorage.setItem("archiver.glassMat", JSON.stringify(v));
-    } catch (e) {}
-    applyGlassMat();
-    applyTheme();
-  }
-  applyGlassMat();
+  document.documentElement.dataset.glassmat = "material";
   // Farbschema: seit 0.27 nur noch "standard" (Salbei entfernt)
   function scheme() {
     return "standard";
@@ -1962,10 +1859,8 @@
   const setZoneGlass = (v) => setNum("zoneGlass", v);
   applyGlass();
   global.addEventListener("storage", (e) => {
-    if (e.key === "archiver.glassLight") (applyGlassLight(), applyTheme());
-    if (e.key === "archiver.glassMat") (applyGlassMat(), applyTheme());
     if (e.key === "archiver.glass" || e.key === "archiver.zoneGlass") applyGlass();
   });
 
-  global.ArchiverI18n = { t, lang, theme, setTheme, applyTheme, scheme, setScheme, glass, zoneGlass, setGlass, setZoneGlass, glassLight, setGlassLight, glassMat, setGlassMat };
+  global.ArchiverI18n = { t, lang, theme, setTheme, applyTheme, scheme, setScheme, glass, zoneGlass, setGlass, setZoneGlass, glassLight, glassMat };
 })(window);
