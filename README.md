@@ -10,7 +10,7 @@ Geplant: `web/` (Website), `brand/` (Identität).
 
 ## App bauen
 
-Die Mac-Version baut GitHub Actions bei jedem Push auf `app/` (Workflow „App macOS") und legt sie unter Releases als Vorabversion `app-latest` ab.
+Die Mac-Version baut GitHub Actions von Hand (Workflow „App macOS“). Das DMG liegt nur privat in archery-website (Release `app-latest`) und kommt über archery-visual.com/download zu den Testern.
 
 Lokal (Rust und Node nötig):
 

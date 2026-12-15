@@ -1,5 +1,6 @@
-# Baut die Archiver-App für den Mac (Apple Silicon) und legt sie als
-# Vorabversion "app-latest" unter Releases ab.
+# Baut die Archiver-App für den Mac (Apple Silicon). Das DMG liegt nur privat
+# in archery-website (Release "app-latest", ab vorab/beta zusätzlich "dmg-X.Y.Z"),
+# öffentlich nur das Update-Paket in archery-releases (Lukas, 15.12.: DMG nur über die Website).
 #
 # Apple-Signatur und Notarisierung laufen, sobald diese Secrets gesetzt sind:
 #   APPLE_CERTIFICATE           Developer-ID-Application-Zertifikat als .p12, base64
@@ -12,7 +13,7 @@ name: App macOS
 
 # Nur von Hand: Mac-Minuten zählen bei GitHub zehnfach, daher kein Build bei jedem Push.
 # Ausspielen (0.37.0):
-#   nein   nur bauen, DMG als Artefakt und unter „app-latest“ in diesem Repo
+#   nein   nur bauen, DMG unter „app-latest“ in archery-website (privat)
 #   vorab  Auto-Update nur für Macs mit eingeschalteten Vorabversionen (Lukas):
 #          Tag „vorab“ in archery-releases, vorab.json, nicht „latest“
 #   beta   Auto-Update an alle Tester (latest.json), wie bisher „publish“
@@ -221,24 +222,25 @@ jobs:
           ls -la dist
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: archiver-mac
-          path: dist/*
-
-      - name: Vorabversion aktualisieren
+      # Dieses Repo ist öffentlich: kein Artefakt und kein Release hier, sonst
+      # liegt das DMG frei herum. RELEASES_TOKEN braucht Schreibrecht (Contents)
+      # auf archery-website.
+      - name: DMG privat ablegen
+        if: env.HAS_RELEASE_SECRETS == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
-          TAG=app-latest; TITLE="Archery App (Testversion)"
-          if [ "$APPLE_NOTARIZE" = "true" ]; then
-            NOTES="Testversion ${{ steps.out.outputs.version }} aus ${GITHUB_REF_NAME} (${GITHUB_SHA::7}). Von Apple signiert und notarisiert."
-          else
-            NOTES="Testversion ${{ steps.out.outputs.version }} aus ${GITHUB_REF_NAME} (${GITHUB_SHA::7}). Nicht von Apple signiert: beim ersten Start unter Systemeinstellungen → Datenschutz & Sicherheit auf „Trotzdem öffnen“ klicken."
+          VERSION=${{ steps.out.outputs.version }}
+          REPO=lr-practice/archery-website
+          NOTES="Testversion $VERSION aus ${GITHUB_REF_NAME} (${GITHUB_SHA::7}), nur intern."
+          gh release view app-latest -R "$REPO" >/dev/null 2>&1 || gh release create app-latest -R "$REPO" --prerelease --latest=false --title "Archery App (Testversion)" --notes "$NOTES"
+          gh release edit app-latest -R "$REPO" --notes "$NOTES"
+          gh release upload app-latest dist/* -R "$REPO" --clobber
+          # Für /download: das DMG jeder ausgespielten Version unter festem Tag
+          if [ "$CHANNEL" != "nein" ]; then
+            gh release view "dmg-$VERSION" -R "$REPO" >/dev/null 2>&1 || gh release create "dmg-$VERSION" -R "$REPO" --prerelease --latest=false --title "Archery $VERSION (DMG für /download)" --notes "Holt website-deploy.yml, sobald $VERSION in archery-releases freigegeben ist."
+            gh release upload "dmg-$VERSION" "dist/Archery-$VERSION-mac-arm64.dmg" -R "$REPO" --clobber
           fi
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --title "$TITLE" --notes "$NOTES" --target "$GITHUB_SHA"
-          gh release edit "$TAG" --notes "$NOTES"
-          gh release upload "$TAG" dist/* --clobber
 
       # Ohne Secrets kein Update: dann laut scheitern statt still nichts tun
       - name: Secrets prüfen
@@ -262,7 +264,6 @@ jobs:
           TGZ=$(ls "$BUNDLE"/*.app.tar.gz | head -1)
           mkdir -p upd
           cp "$TGZ" "upd/Archery-$VERSION-mac-arm64.app.tar.gz"
-          cp "dist/Archery-$VERSION-mac-arm64.dmg" upd/
           # Erweiterung für Tester:innen, fester Name für einen stabilen Link.
           (cd extension && zip -qr ../upd/Archery-Extension.zip . -x '.*')
           SIG=$(cat "$TGZ.sig")
