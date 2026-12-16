@@ -1,5 +1,11 @@
 # Changelog
 
+## Extension 3.32.3
+
+- Instagram: Videos landen wieder als MP4 mit Ton statt als Standbild (PNG).
+  Findet die Extension die Beitragsdaten nicht beim Mitlesen, fragt sie wie
+  bis 3.25 einmal selbst bei Instagram nach, mit der Anmeldung im Browser.
+
 ## App 0.52.2
 
 - Im Startbild steht wieder die Wortmarke statt des Texts „Archery“.

@@ -1909,6 +1909,25 @@
 
   const igItem = (code) => igMedia.get(code) || igMedia.get(mediaIdOf(code)) || null;
 
+  // Rettung (3.32.3, Lukas 16.12.): Hat das Mitlesen nichts Passendes, fragt
+  // die Extension wie bis 3.25 einmal selbst nach, mit der Anmeldung im Browser.
+  // Ohne das landete bei Videos nur ein Standbild (PNG) statt der MP4.
+  const igAsked = new Map();
+  function igAsk(id) {
+    if (!igAsked.has(id))
+      igAsked.set(
+        id,
+        fetch(`/api/v1/media/${id}/info/`, {
+          credentials: "include",
+          headers: { "X-IG-App-ID": "936619743392459", "X-Requested-With": "XMLHttpRequest" },
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((j) => igClean(j && j.items && j.items[0]))
+          .catch(() => null)
+      );
+    return igAsked.get(id);
+  }
+
   // Kontoname aus dem Kopf des Beitrags, falls Instagram den Beitrag nicht mitgeliefert hat
   function igUserNear(el) {
     const art = el && el.closest ? el.closest("article") : null;
@@ -1971,7 +1990,12 @@
       : code
         ? igSource(code, item, el)
         : currentPageSource();
-    const hit = item ? igPick(item, video, imageUrl) : null;
+    let hit = item ? igPick(item, video, imageUrl) : null;
+    const id = story ? story.id : code ? mediaIdOf(code) : null;
+    if (!hit && id) {
+      const asked = await igAsk(id);
+      if (asked) hit = igPick(asked, video, imageUrl);
+    }
     if (hit) {
       sendSave({ type: "download-image", url: hit.url, suggestedName: `instagram-${story ? story.id : code}-${fileNameOf(hit.url).slice(0, 40)}`.replace(/\.(jpe?g|mp4|webp|heic)$/i, "") + "." + hit.ext, folder, toDownloads: shiftDrop, ...source });
     } else if (video) {
