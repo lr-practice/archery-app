@@ -1,5 +1,10 @@
 # Changelog
 
+## Extension 3.32.4
+
+- Instagram: Im geöffneten Beitrag lässt sich der Text rechts wieder
+  markieren. Ein Druck auf Text startete das Ziehen des Bilds dahinter im Feed.
+
 ## Extension 3.32.3
 
 - Instagram: Videos landen wieder als MP4 mit Ton statt als Standbild (PNG).
