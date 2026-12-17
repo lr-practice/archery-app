@@ -1437,6 +1437,15 @@
     hiddenDrag = null;
   }
 
+  function textAt(x, y) {
+    const r = document.caretRangeFromPoint && document.caretRangeFromPoint(x, y);
+    const n = r && r.startContainer;
+    if (!n || n.nodeType !== Node.TEXT_NODE || !n.textContent.trim()) return false;
+    const all = document.createRange();
+    all.selectNodeContents(n);
+    return [...all.getClientRects()].some((b) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom);
+  }
+
   function videoAt(x, y) {
     for (const el of document.elementsFromPoint(x, y)) {
       const v = el.tagName === "VIDEO" ? el : el.querySelector && [...el.querySelectorAll("video")].find((n) => {
@@ -1514,6 +1523,9 @@
     // Echt ziehbare Bilder und Links laufen wie bisher
     if (t.closest("[draggable='true']") || (t.tagName === "IMG" && t.getAttribute("draggable") !== "false")) return;
     if (selectedText() && insideSelection(e.clientX, e.clientY)) return;
+    // Text unter dem Zeiger bleibt markierbar (3.32.4): Auf Instagram liegt der
+    // geöffnete Beitrag über dem Feed, und imageAt fand das Bild dahinter.
+    if (textAt(e.clientX, e.clientY)) return;
     const video = videoAt(e.clientX, e.clientY);
     const url = video && video.poster && !IG ? video.poster : video ? null : IG ? imageAt(e.clientX, e.clientY) : coveredImage(t, e.clientX, e.clientY);
     if (!url && !video) return;
