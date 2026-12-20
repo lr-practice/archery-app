@@ -3,7 +3,7 @@
 // base64url(JSON) "." base64url(Ed25519-Signatur über die JSON-Bytes).
 // Die App prüft es hier mit dem eingebauten öffentlichen Schlüssel, nicht im
 // Fenster-Code. Ein Token gilt nur auf dem Mac, für den es ausgestellt ist, und
-// nur bis `exp` (höchstens 30 Tage ohne Netz).
+// nur bis `exp` (höchstens 7 Tage ohne Netz).
 
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use base64::Engine;

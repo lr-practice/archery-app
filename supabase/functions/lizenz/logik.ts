@@ -3,7 +3,7 @@
 export const START = Date.parse("2027-01-19T00:00:00+01:00"); // Kauf-Launch
 export const BETA_BIS = Date.parse("2027-02-01T00:00:00+01:00"); // Beta-Konten laufen bis einschließlich 31.01.
 export const TEST_TAGE = 14; // neue Konten ab dem Kauf-Launch
-export const OFFLINE_TAGE = 30; // so lange gilt ein Token ohne Netz
+export const OFFLINE_TAGE = 7; // so lange gilt ein Token ohne Netz (Lukas 20.12., vorher 30)
 export const MAX_MACS = 2;
 
 const TAG = 24 * 60 * 60 * 1000;

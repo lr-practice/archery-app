@@ -156,12 +156,15 @@
       studio: u.app_metadata?.studio === true,
       name: String(u.user_metadata?.username || u.user_metadata?.name || ""),
       terms: u.user_metadata?.terms_version || null,
+      geprueft: Date.now(),
     });
   }
 
   // Beim Start und stündlich beim Server nachfragen: Ein gesperrtes oder
   // gelöschtes Konto sperrt die App wieder, Studio und Name kommen von dort.
-  // Ohne Netz bleibt alles, wie es ist.
+  // Ohne Netz bleibt alles, wie es ist, aber höchstens 7 Tage (Lukas 20.12.):
+  // Danach muss die App den Server einmal erreichen, sonst steht die Sperre da.
+  // So greift eine Sperre in /admin auch, wenn der Mac offline bleibt.
   async function checkAccount() {
     const a = account();
     if (!a) return syncDeveloper(null);
@@ -309,6 +312,10 @@
 
   const lizenzFehlt = () => isUnlocked() && lizenzPflicht() && !lizenz.gueltig;
 
+  // Letzter Abgleich mit dem Server länger als 7 Tage her (Konten von vor 0.52.3 haben noch keinen)
+  const OFFLINE_TAGE = 7;
+  const zuLangeOffline = () => isUnlocked() && !!account().geprueft && Date.now() - account().geprueft > OFFLINE_TAGE * 864e5;
+
   function kaufen() {
     const a = account();
     const url = KAUF_URL
@@ -320,17 +327,20 @@
   function applyLock() {
     const shared = isUnlocked() && sharedBlocked();
     const terms = !shared && needsTerms();
-    const licence = !shared && !terms && lizenzFehlt();
-    const locked = !isUnlocked() || shared || terms || licence;
+    const offline = !shared && zuLangeOffline();
+    const licence = !shared && !offline && !terms && lizenzFehlt();
+    const locked = !isUnlocked() || shared || offline || terms || licence;
     document.body.classList.toggle("locked", locked);
     $("lock").hidden = !locked;
     if (shared) renderLockForm("shared");
-    else if (terms) {
+    else if (offline) {
+      if (lockState.step !== "offline") renderLockForm("offline");
+    } else if (terms) {
       if (lockState.step !== "terms") renderLockForm("terms");
     } else if (licence) {
       const step = lizenz.fehler === "zu_viele_macs" ? "macs" : "licence";
       if (lockState.step !== step || step === "macs") renderLockForm(step);
-    } else if (locked && (!$("lockList").firstChild || ["shared", "terms", "licence", "macs"].includes(lockState.step))) renderLockForm("mail");
+    } else if (locked && (!$("lockList").firstChild || ["shared", "offline", "terms", "licence", "macs"].includes(lockState.step))) renderLockForm("mail");
   }
 
   // Erster Start (0.45, Variante W): Schrittzeile oben rechts, n = 1–3, 0 blendet sie aus
@@ -444,6 +454,23 @@
         }
       };
       form.append(onbSay(t("lockSharedTitle"), t("lockSharedText")), submit);
+      return;
+    }
+
+    // 7 Tage ohne Abgleich (20.12.): einmal online prüfen, dann geht es weiter
+    if (step === "offline") {
+      submit = go(t("lockLicenceCheck"));
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        busy(t("lockLicenceChecking"));
+        await checkAccount();
+        if (!isUnlocked()) return;
+        if (zuLangeOffline()) fail(t("accountOffline"));
+        else signedIn();
+      };
+      const foot = el("div", "onb-foot");
+      foot.append(button("onb-link", "(" + t("accountSignOut") + ")", () => signOut()), el("span", null, account().email));
+      form.append(onbSay(t("lockOfflineTitle"), t("lockOfflineText")), submit, note, foot);
       return;
     }
 

@@ -27,7 +27,7 @@ bis Lukas Go gibt. Ablauf und Regeln: `functions/lizenz/logik.ts`, Tests in
 ## Regeln
 
 - Pflicht ab 19.01.2027. Konten von davor testen bis 31.01., neuere 14 Tage.
-- Ein Token gilt für einen Mac und höchstens 30 Tage, die App erneuert es bei jedem Abgleich.
+- Ein Token gilt für einen Mac und höchstens 7 Tage (Lukas 20.12., vorher 30), die App erneuert es bei jedem Abgleich.
 - Zwei Macs pro Lizenz. Beim dritten zeigt die App die Liste zum Entfernen.
   Support: Zeile in `lizenz_macs` löschen.
 - Lizenz von Hand vergeben (z. B. Kauf ohne Konto-ID): Zeile in `lizenzen` mit der `user_id`.

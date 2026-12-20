@@ -26,10 +26,10 @@ test("ohne Kauf: Test, danach keine Lizenz", () => {
   assert.deepEqual(aus, { ok: false, fehler: "keine_lizenz", testBis: seit + 14 * TAG });
 });
 
-test("Test-Token gilt nie länger als 30 Tage", () => {
+test("Test-Token gilt nie länger als 7 Tage (Lukas 20.12.)", () => {
   const jetzt = Date.parse("2026-12-08T10:00:00Z");
   const t = entscheide(jetzt, jetzt - TAG, false, 0, false);
-  assert.equal(t.exp, jetzt + 30 * TAG);
+  assert.equal(t.exp, jetzt + 7 * TAG);
 });
 
 test("gekauft: zwei Macs, der dritte wird abgewiesen, bekannte gehen immer", () => {
@@ -38,7 +38,7 @@ test("gekauft: zwei Macs, der dritte wird abgewiesen, bekannte gehen immer", () 
   assert.equal(entscheide(j, START, true, MAX_MACS - 1, false).ok, true);
   assert.deepEqual(entscheide(j, START, true, MAX_MACS, false), { ok: false, fehler: "zu_viele_macs" });
   assert.equal(entscheide(j, START, true, MAX_MACS, true).ok, true);
-  assert.equal(entscheide(j, START, true, 0, false).exp, j + 30 * TAG);
+  assert.equal(entscheide(j, START, true, 0, false).exp, j + 7 * TAG);
 });
 
 test("Token: Ed25519 über die JSON-Bytes, prüfbar mit dem öffentlichen Schlüssel", async () => {
