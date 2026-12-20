@@ -47,7 +47,7 @@ def mail(title, pre, bild, label, head, text, code=False, schritte=None, knopf=N
 </html>
 '''
 IGN = "If you didn't ask for this, ignore this email. The code works once."
-NET, CLOUD, FOCUS, ANIM = 'mail-kv-net.jpg', 'mail-kv-cloud.jpg', 'mail-kv-focus.jpg', 'mail-kv-anim.gif'
+NET, CLOUD, FOCUS, ANIM, RING = 'mail-kv-net.jpg', 'mail-kv-cloud.jpg', 'mail-kv-focus.jpg', 'mail-kv-anim.gif', 'mail-kv-ring.jpg'
 SB = {
  'magic_link': mail('Your Archery sign-in code', 'Your code is {{ .Token }}.', NET, 'Sign in', 'Sign in to Archery', 'Enter this code in the Archery app or on archery-visual.com:', code=True, note=IGN),
  'confirmation': mail('Confirm your Archery account', 'Your code is {{ .Token }}.', CLOUD, 'Account', 'Welcome to Archery', 'Enter this code to confirm your email and finish creating your account:', code=True, note=IGN),
@@ -60,7 +60,7 @@ WEB = {
  'signup/mail.html': (mail('Confirm your Archery waitlist sign-up', "One click and you're on the Archery waitlist.", CLOUD, 'Waitlist', 'Confirm your email',
     'Someone, hopefully you, entered this address on archery-visual.com to get an invitation to the Archery beta{{NEWS}}. Please confirm:',
     knopf='Confirm email', url='{{CONFIRM_URL}}', link=True, note="If you didn't sign up, ignore this email. Your address will be deleted after 7 days."), '#early-access'),
- 'signup/einladung-mail.tpl': (mail('Your Archery beta access', 'Your access to the Archery beta is ready.', ANIM, 'Public beta', "You're in",
+ 'signup/einladung-mail.tpl': (mail('Your Archery beta access', 'Your access to the Archery beta is ready.', RING, 'Public beta', "You're in",
     'Thanks for waiting. Your access to the Archery beta is ready. Three steps:',
     schritte=["Sign in on archery-visual.com with {{EMAIL}}. We'll send you a code, no password needed. Your account is set up on the way.",
               "Download the Mac app and the Chrome extension from your account page.",
