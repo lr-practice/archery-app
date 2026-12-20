@@ -1179,7 +1179,12 @@ Alle Angaben sind Klassen in `app.css`. Die Extension hat ihre eigenen Namen
   dazubuchbar“).
 - **Abgleich (0.43.2):** Beim Start und stündlich tauscht die App den
   Refresh-Token beim Server. Lehnt er ab (4xx), ist das Konto abgemeldet und
-  die Sperre steht da. Ohne Netz bleibt alles, wie es ist.
+  die Sperre steht da. Ohne Netz bleibt alles, wie es ist, höchstens 7 Tage
+  (Lukas 20.12.): Danach steht ein eigener Schritt der Sperre da, nur aus
+  `.onb-*`-Bausteinen: Satz „Verbinde dich mit dem Internet.“, Primärknopf
+  „Erneut prüfen“, Meldung, Fußzeile „(Abmelden)“ links, E-Mail rechts. Ein in
+  /admin gesperrtes Konto fliegt so spätestens nach 7 Tagen raus, online beim
+  nächsten Abgleich (höchstens eine Stunde).
 - **Vorschau und Lese-Modus (0.40.5 bis 0.43.1):** entfernt. Der Umschalter
   Beta / Abonnent / Lese-Modus / Anmelden erlaubte, zwischen Zuständen zu
   springen. Abo und Lese-Modus kommen mit der Lizenz zurück.

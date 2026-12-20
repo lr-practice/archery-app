@@ -1,5 +1,12 @@
 # Changelog
 
+## App 0.52.3
+
+- Ohne Verbindung zum Konto läuft die App höchstens 7 Tage weiter. Danach
+  steht „Verbinde dich mit dem Internet.“ mit „Erneut prüfen“. So greift eine
+  Sperre in /admin auch auf Macs, die offline bleiben.
+- Das Lizenz-Token gilt ohne Netz 7 statt 30 Tage.
+
 ## Extension 3.32.4
 
 - Instagram: Im geöffneten Beitrag lässt sich der Text rechts wieder
