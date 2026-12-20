@@ -1,11 +1,14 @@
 # Mail-Vorlagen (Supabase Auth)
 
-Alle Mails im Stil der Wartelisten-Mail der Website (`website/static/signup/mail.html`):
-Wortmarke, 28 px Kopf, Code in Mono, Fuß mit Imprint und Privacy. Englisch, Absender Archery.
+Layout C „Karte“ (Design & Marketing, gewählt von Lukas 20.12.): grauer Grund #ededed, Key-Visual oben
+(Bilder unter archery-visual.com/brand/mail/), weiße Karte, Label in Mono statt Wortmarke, Kopf 36 px,
+Code im gestrichelten Rahmen, Fuß unter der Karte. Englisch, Absender Archery.
+Vorlage und Bilder: 04-marketing/mail-layouts-2026-12-20/.
 App und Website melden mit Code an, darum steht der Code im Mittelpunkt und es gibt keinen
 Link-Knopf (nur die Einladung braucht ihn).
 
-Ändern: `erzeugen.py` anpassen und ausführen, dann in Supabase eintragen:
+Ändern: `erzeugen.py` anpassen und ausführen (`python3 erzeugen.py <dieser Ordner> <archery-website>/website/static`,
+schreibt auch die drei Website-Mails), dann in Supabase eintragen:
 Authentication › Emails › Templates, je Vorlage Betreff und Inhalt (HTML) einfügen.
 
 | Vorlage in Supabase | Datei | Betreff |
