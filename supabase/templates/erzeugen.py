@@ -5,7 +5,7 @@ MONO = "font-family:'SF Mono',Menlo,Consolas,monospace;"
 def schritt(nr, text):
     return (f'<tr><td width="36" valign="top" style="padding:14px 0;border-top:1px solid #dcdcdc;{MONO}font-size:11px;line-height:24px;letter-spacing:.08em;color:#6b6b6b;">{nr}</td>'
             f'<td style="padding:14px 0;border-top:1px solid #dcdcdc;font-size:16px;line-height:1.5;color:#141414;text-align:left;">{text}</td></tr>')
-def mail(title, pre, bild, label, head, text, code=False, schritte=None, knopf=None, url=None, link=False, note=''):
+def mail(title, pre, bild, label, head, text, code=False, schritte=None, knopf=None, url=None, link=False, note='', marke=False):
     z = [f'<tr><td align="left" style="padding:0 32px 14px;{MONO}font-size:11px;line-height:1.4;letter-spacing:.08em;text-transform:uppercase;color:#6b6b6b;">{label}</td></tr>',
          f'<tr><td align="left" style="padding:0 32px 20px;font-size:36px;line-height:1.05;font-weight:400;letter-spacing:-0.02em;color:#141414;">{head}</td></tr>',
          f'<tr><td align="left" style="padding:0 32px 28px;font-size:16px;line-height:1.5;color:#141414;">{text}</td></tr>']
@@ -32,7 +32,7 @@ def mail(title, pre, bild, label, head, text, code=False, schritte=None, knopf=N
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#ededed;">
 <tr><td align="center" style="padding:24px 16px 48px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Helvetica,Arial,sans-serif;color:#141414;">
-<tr><td style="padding:0 0 8px;"><img src="{KV}{bild}" width="560" alt="" style="display:block;border:0;width:100%;max-width:560px;height:auto;"></td></tr>
+{MARKE if marke else ''}<tr><td style="padding:0 0 8px;"><img src="{KV}{bild}" width="560" alt="" style="display:block;border:0;width:100%;max-width:560px;height:auto;"></td></tr>
 <tr><td style="background:#ffffff;border-radius:3px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
 <tr><td style="height:36px;"></td></tr>
@@ -47,6 +47,10 @@ def mail(title, pre, bild, label, head, text, code=False, schritte=None, knopf=N
 </html>
 '''
 IGN = "If you didn't ask for this, ignore this email. The code works once."
+# Wortmarke über dem Header (Zugangsmail, Lukas 20.12.)
+MARKE = '<tr><td align="left" style="padding:4px 0 18px;"><a href="https://archery-visual.com" style="text-decoration:none;"><img src="https://archery-visual.com/brand/archery-wordmark-mail@2x.png" width="98" height="26" alt="Archery" style="display:block;border:0;width:98px;height:26px;"></a></td></tr>\n'
+# Header der Zugangsmail: RING (Video m1-ring) oder COLLECT (Section Collect der Startseite), Lukas 20.12.
+COLLECT = 'mail-kv-collect.jpg'
 NET, CLOUD, FOCUS, ANIM, RING = 'mail-kv-net.jpg', 'mail-kv-cloud.jpg', 'mail-kv-focus.jpg', 'mail-kv-anim.gif', 'mail-kv-ring.jpg'
 SB = {
  'magic_link': mail('Your Archery sign-in code', 'Your code is {{ .Token }}.', NET, 'Sign in', 'Sign in to Archery', 'Enter this code in the Archery app or on archery-visual.com:', code=True, note=IGN),
@@ -66,7 +70,7 @@ WEB = {
               "Download the Mac app and the Chrome extension from your account page.",
               'Open Archery and sign in with the same address.'],
     knopf='Get started', url='{{URL}}',
-    note='Questions or feedback? Just reply to this email.<br>You get this email because you signed up for Archery.'), '#early-access'),
+    note='Questions or feedback? Just reply to this email.<br>You get this email because you signed up for Archery.', marke=True), '#early-access'),
  'entry/mail.html': (mail('Archery · We have your works', 'Thank you, we have your works.', FOCUS, 'Contribution', 'Thank you, {{NAME}}',
     'We have your works:<br><br>{{WERKE}}',
     note='Channels: {{KANAELE}}<br>Contributor terms, version {{VERSION}}: <a href="https://archery-visual.com/entry/terms/" style="color:#141414;">archery-visual.com/entry/terms</a>'), ''),
