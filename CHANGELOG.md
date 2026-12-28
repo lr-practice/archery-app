@@ -1,5 +1,12 @@
 # Changelog
 
+## App 0.52.4
+
+- Bildschirmfotos in Archery: Auf macOS 27 landeten Fotos trotz „An“ auf dem
+  Schreibtisch. macOS 27 hat dafür einen eigenen Eintrag
+  (`location-screenshot`), den Archery jetzt mitsetzt und beim Ausschalten
+  zurücksetzt.
+
 ## App 0.52.3
 
 - Ohne Verbindung zum Konto läuft die App höchstens 7 Tage weiter. Danach

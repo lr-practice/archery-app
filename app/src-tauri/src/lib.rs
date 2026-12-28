@@ -920,6 +920,10 @@ async fn set_expire_zone(app: AppHandle, state: State<'_, AppState>, zone: Strin
 // macOS legt Bildschirmfotos dort ab, wo `com.apple.screencapture location`
 // hinzeigt. „An“ zeigt auf <Bibliothek>/Screenshots, der Watcher nimmt sie
 // dort auf wie jede andere Datei. „Aus“ stellt den Ort von vorher her.
+// Ab macOS 27 gilt für Fotos ein eigener Eintrag `location-screenshot`, der
+// `location` übersteuert. Beide werden gemeinsam gesetzt (0.52.4).
+#[cfg(target_os = "macos")]
+const SHOT_KEYS: [&str; 2] = ["location", "location-screenshot"];
 
 #[cfg(target_os = "macos")]
 fn screencapture(verb: &str, rest: &[&str]) -> Option<String> {
@@ -933,7 +937,8 @@ async fn screenshot_target(state: State<'_, AppState>) -> Result<bool, String> {
     #[cfg(target_os = "macos")]
     {
         let lib = current(&state)?;
-        let Some(loc) = screencapture("read", &["location"]) else { return Ok(false) };
+        // Der neuere Eintrag gewinnt, wenn es ihn gibt
+        let Some(loc) = screencapture("read", &["location-screenshot"]).or_else(|| screencapture("read", &["location"])) else { return Ok(false) };
         let home = std::env::var("HOME").unwrap_or_default();
         let loc = loc.strip_prefix('~').map(|r| format!("{home}{r}")).unwrap_or(loc);
         // Beide Seiten auflösen: Symlinks, „/private“, Groß/klein (0.48.1)
@@ -963,13 +968,17 @@ async fn set_screenshot_target(app: AppHandle, state: State<'_, AppState>, on: b
                     s.shots_prev = Some(prev);
                 }
             })?;
-            screencapture("write", &["location", dir.to_string_lossy().as_ref()]).ok_or("Speicherort ließ sich nicht setzen")?;
+            for key in SHOT_KEYS {
+                screencapture("write", &[key, dir.to_string_lossy().as_ref()]).ok_or("Speicherort ließ sich nicht setzen")?;
+            }
         } else {
             let prev = update_settings(&app, |s| s.shots_prev.take())?.unwrap_or_default();
-            if prev.is_empty() {
-                let _ = screencapture("delete", &["location"]);
-            } else {
-                screencapture("write", &["location", prev.as_str()]).ok_or("Speicherort ließ sich nicht zurücksetzen")?;
+            for key in SHOT_KEYS {
+                if prev.is_empty() {
+                    let _ = screencapture("delete", &[key]);
+                } else {
+                    screencapture("write", &[key, prev.as_str()]).ok_or("Speicherort ließ sich nicht zurücksetzen")?;
+                }
             }
         }
         // Ältere macOS-Versionen lesen den Ort erst nach einem Neustart der Menüleiste
